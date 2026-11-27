@@ -12,3 +12,4 @@ frontend/dist/
 !.env.example
 .venv/
 .claude/settings.local.json
+*.tsbuildinfo

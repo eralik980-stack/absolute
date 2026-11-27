@@ -1,0 +1,85 @@
+"""API: roles, data entry rules, review queue. Runs on a private copy of the imported data."""
+
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy.orm import sessionmaker
+
+from app import db as dbmod
+from app import models as m
+from app.db import make_engine
+from app.etl.pipeline import import_workbook
+
+DATA = Path(__file__).resolve().parents[2] / "data" / "Кейс 1. Набор данных.xlsx"
+pytestmark = pytest.mark.skipif(not DATA.exists(), reason="набор данных не скачан в data/")
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    engine = make_engine(f"sqlite:///{tmp_path_factory.mktemp('db') / 't.db'}")
+    m.Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, expire_on_commit=False)
+    with Session() as s:
+        import_workbook(s, DATA)
+    from app.main import app
+
+    def override():
+        with Session() as s:
+            yield s
+
+    app.dependency_overrides[dbmod.get_session] = override
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+VET = {"X-User": "vet"}
+ZOO = {"X-User": "zootech"}
+
+
+def find(client, inv):
+    return client.get(f"/api/animals?q={inv}").json()["items"][0]["id"]
+
+
+def test_roles_enforced(client):
+    aid = find(client, 1914)
+    body = {"date": "2026-10-30", "diagnosis": "Мастит", "drug": "Кобактан 2,5%", "course_days": 3, "withdrawal_days": 1}
+    assert client.post(f"/api/animals/{aid}/treatments", json=body).status_code == 401
+    assert client.post(f"/api/animals/{aid}/treatments", json=body, headers=ZOO).status_code == 403
+    r = client.post(f"/api/animals/{aid}/treatments", json=body, headers=VET)
+    assert r.status_code == 200 and r.json()["milk_release"] == "2026-11-03"
+
+
+def test_treatment_puts_cow_on_stop_list(client):
+    stop = client.get("/api/withdrawal").json()
+    assert any(x["inv_no"] == 1914 for x in stop["items"])
+
+
+def test_inbreeding_is_blocked_until_confirmed(client):
+    # a heifer whose sire is known
+    heifers = client.get("/api/animals?group=heifers_breeding&limit=200").json()["items"]
+    h = next(x for x in heifers if x["sire"])
+    bulls = client.get(f"/api/animals/{h['id']}/bull-check").json()["bulls"]
+    father = next(b for b in bulls if b["relation"] == "бык — отец коровы")
+    body = {"date": "2026-10-30", "bull_code": father["code"]}
+    assert client.post(f"/api/animals/{h['id']}/inseminations", json=body, headers=ZOO).status_code == 409
+    body["confirm_inbreeding"] = True
+    assert client.post(f"/api/animals/{h['id']}/inseminations", json=body, headers=ZOO).status_code == 200
+
+
+def test_future_dates_and_retired_animals_rejected(client):
+    aid = find(client, 1914)
+    r = client.post(f"/api/animals/{aid}/movements", json={"date": "2999-01-01", "to_group": "dry"}, headers=ZOO)
+    assert r.status_code == 422
+    gone = client.get("/api/animals?status=gone&limit=1").json()["items"][0]["id"]
+    r = client.post(f"/api/animals/{gone}/movements", json={"date": "2026-10-30", "to_group": "dry"}, headers=ZOO)
+    assert r.status_code == 422
+
+
+def test_review_queue_links_treatment_by_name(client):
+    issue = client.get("/api/issues?code=ambiguous_name&limit=1").json()["items"][0]
+    pick = issue["candidates"][0]["id"]
+    r = client.post(f"/api/issues/{issue['id']}/resolve", json={"animal_id": pick}, headers=VET)
+    assert r.status_code == 200
+    p = client.get(f"/api/animals/{pick}").json()
+    assert any(t["source"]["method"] == "manual" for t in p["health"]["treatments"])

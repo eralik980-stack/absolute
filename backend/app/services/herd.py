@@ -1,0 +1,263 @@
+"""Herd-level views: overview by group, the daily work list, the milk tank stop-list.
+
+Everything is computed from one bulk load of the active herd (a few thousand
+rows per table), so a page costs a handful of queries regardless of herd size.
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .. import models as m
+from ..domain import rules as r
+from ..etl.normalize import GROUPS
+from .common import as_of, bull_names, group_name
+
+
+@dataclass
+class Cow:
+    a: m.Animal
+    insems: list = field(default_factory=list)
+    calvings: list = field(default_factory=list)
+    vet_last: dict = field(default_factory=dict)
+    treatments: list = field(default_factory=list)
+    positives: list = field(default_factory=list)
+    has_milk_after: date | None = None
+    issues: int = 0
+
+
+def load_active(s: Session) -> dict[int, Cow]:
+    herd = {a.id: Cow(a) for a in s.scalars(select(m.Animal).where(m.Animal.status == "active"))}
+    ids = list(herd)
+
+    def rows(model):
+        return s.scalars(select(model).where(model.animal_id.in_(ids)).order_by(model.date)).all()
+
+    for i in rows(m.Insemination):
+        herd[i.animal_id].insems.append(i)
+    for c in rows(m.Calving):
+        herd[c.animal_id].calvings.append(c)
+    for v in rows(m.VetAction):
+        herd[v.animal_id].vet_last[v.action] = v
+        if v.result == "positive":
+            herd[v.animal_id].positives.append(v)
+    for t in rows(m.Treatment):
+        herd[t.animal_id].treatments.append(t)
+    for aid, cnt in s.execute(select(m.DataIssue.animal_id, func.count()).where(
+            m.DataIssue.animal_id.in_(ids), m.DataIssue.status == "open", m.DataIssue.severity != "info")
+            .group_by(m.DataIssue.animal_id)):
+        herd[aid].issues = cnt
+    return herd
+
+
+def repro_state(c: Cow, today: date) -> tuple[str, dict]:
+    since = c.calvings[-1].date if c.calvings else date.min
+    after = [i for i in c.insems if i.date > since]
+    preg = next((i for i in reversed(after) if i.preg_result == "pregnant"), None)
+    if preg:
+        due = preg.date + timedelta(days=r.GESTATION_DAYS)
+        return "pregnant", {"insem": preg, "due": due}
+    if after and after[-1].preg_result is None:
+        return "awaiting_check", {"insem": after[-1]}
+    if c.calvings or after:
+        return "open", {"since": since}
+    return "heifer", {}
+
+
+def overview(s: Session) -> dict:
+    today = as_of(s)
+    herd = load_active(s)
+    by_group: dict[str, Counter] = defaultdict(Counter)
+    totals = Counter()
+    for c in herd.values():
+        g = c.a.group_code or "none"
+        st, _ = repro_state(c, today)
+        by_group[g]["total"] += 1
+        if c.a.sex == "F" and st in ("pregnant", "open", "awaiting_check"):
+            by_group[g][st] += 1
+            totals[st] += 1
+        if any(t.milk_release_date and t.milk_release_date > today for t in c.treatments):
+            by_group[g]["withdrawal"] += 1
+            totals["withdrawal"] += 1
+        if c.positives:
+            by_group[g]["positive"] += 1
+            totals["positive"] += 1
+        if c.issues:
+            by_group[g]["issues"] += 1
+            totals["issues"] += 1
+        totals[c.a.sex or "?"] += 1
+    groups = [{"code": g.code, "name": g.name, "category": g.category, **dict(by_group.get(g.code, Counter()))}
+              for g in GROUPS]
+    if "none" in by_group:
+        groups.append({"code": None, "name": "Группа не указана", "category": "none", **dict(by_group["none"])})
+    exits = s.execute(select(m.Disposal.kind, func.count()).where(
+        m.Disposal.date > today - timedelta(days=365)).group_by(m.Disposal.kind)).all()
+    incomplete = incomplete_animals(s, herd, today, limit=None)
+    return {
+        "as_of": today,
+        "active": len(herd), "females": totals["F"], "males": totals["M"],
+        "pregnant": totals["pregnant"], "open": totals["open"], "awaiting_check": totals["awaiting_check"],
+        "milk_withdrawal": totals["withdrawal"], "positive_tests": totals["positive"],
+        "with_data_issues": totals["issues"], "incomplete_history": len(incomplete),
+        "groups": [g for g in groups if g.get("total")],
+        "exits_last_year": {k: v for k, v in exits},
+    }
+
+
+def incomplete_animals(s: Session, herd: dict[int, Cow] | None, today: date, limit: int | None = 50) -> list[dict]:
+    """Active animals whose history has gaps the farm can fix."""
+    herd = herd if herd is not None else load_active(s)
+    out = []
+    for c in herd.values():
+        a = c.a
+        gaps = []
+        if not a.inzh:
+            gaps.append("нет ИНЖ")
+        if a.birth_date is None:
+            gaps.append("нет даты рождения")
+        own = (a.origin or "").startswith("собствен")
+        if own and a.mother_id is None:
+            gaps.append("неизвестна мать")
+        if own and a.sire_code is None:
+            gaps.append("неизвестен отец")
+        if a.group_code is None:
+            gaps.append("не указана группа")
+        for rule in r.VET_SCHEDULE:
+            last = c.vet_last.get(rule.action)
+            _, state = r.vet_status(rule, last.date if last else None, a.birth_date, today)
+            if state == "overdue":
+                gaps.append(f"пропущено: {rule.short}")
+        for cal in c.calvings:
+            if cal.date - timedelta(days=300) >= date(2022, 3, 1) and not any(
+                    timedelta(days=250) <= cal.date - i.date <= timedelta(days=300) for i in c.insems):
+                gaps.append(f"нет осеменения перед отёлом {cal.date:%d.%m.%Y}")
+        if gaps:
+            out.append({"id": a.id, "inv_no": a.inv_no, "inzh": a.inzh, "name": a.name,
+                        "group": group_name(a.group_code), "gaps": gaps})
+    out.sort(key=lambda x: (-len(x["gaps"]), x["inv_no"] or 0))
+    return out if limit is None else out[:limit]
+
+
+def withdrawal_list(s: Session) -> dict:
+    """Milk tank stop-list: cows whose milk must not go to the common tank today."""
+    today = as_of(s)
+    stmt = (select(m.Treatment, m.Animal).join(m.Animal, m.Animal.id == m.Treatment.animal_id)
+            .where(m.Treatment.milk_release_date > today, m.Animal.status == "active")
+            .order_by(m.Treatment.milk_release_date))
+    seen: dict[int, dict] = {}
+    for t, a in s.execute(stmt):
+        row = seen.get(a.id)
+        if row is None or t.milk_release_date > row["release"]:
+            seen[a.id] = {"id": a.id, "inv_no": a.inv_no, "name": a.name, "group": group_name(a.group_code),
+                          "diagnosis": t.diagnosis, "drug": t.drug, "treated": t.date,
+                          "release": t.milk_release_date, "days_left": (t.milk_release_date - today).days,
+                          "vet": t.vet}
+    rows = sorted(seen.values(), key=lambda x: x["release"])
+    return {"as_of": today, "count": len(rows), "items": rows}
+
+
+def tasks(s: Session, horizon_days: int = 7) -> dict:
+    """What has to be done on the farm in the next ``horizon_days`` (and what is late)."""
+    today = as_of(s)
+    end = today + timedelta(days=horizon_days)
+    herd = load_active(s)
+    bulls = bull_names(s)
+    lists: dict[str, list] = {k: [] for k in ("preg_check", "dry_off", "calving", "service", "vet", "withdrawal")}
+    campaigns: Counter = Counter()
+
+    def who(a: m.Animal) -> dict:
+        return {"id": a.id, "inv_no": a.inv_no, "name": a.name, "group": group_name(a.group_code)}
+
+    for c in herd.values():
+        a = c.a
+        st, info = repro_state(c, today)
+        if a.sex == "F":
+            if st == "awaiting_check":
+                check_from = info["insem"].date + timedelta(days=r.PREG_CHECK_AFTER_DAYS[0])
+                if check_from <= end:
+                    lists["preg_check"].append({**who(a), "date": check_from, "late": check_from < today,
+                                                "detail": f"осеменена {info['insem'].date:%d.%m.%Y}, "
+                                                          f"{bulls.get(info['insem'].bull_code, '')}"})
+            elif st == "pregnant":
+                due = info["due"]
+                dry = due - timedelta(days=r.DRY_OFF_BEFORE_CALVING)
+                if dry <= end and a.group_code not in ("dry", "maternity") and c.calvings:
+                    lists["dry_off"].append({**who(a), "date": dry, "late": dry < today,
+                                             "detail": f"ожидаемый отёл {due:%d.%m.%Y}"})
+                if due <= today + timedelta(days=21):
+                    lists["calving"].append({**who(a), "date": due, "late": due < today,
+                                             "detail": f"стельность от {info['insem'].date:%d.%m.%Y}"})
+            elif st == "open" and c.calvings:
+                ready = c.calvings[-1].date + timedelta(days=r.VOLUNTARY_WAITING_DAYS)
+                if ready <= end:
+                    lists["service"].append({**who(a), "date": ready, "late": (today - ready).days > 60,
+                                             "detail": f"отёл {c.calvings[-1].date:%d.%m.%Y}, "
+                                                       f"{(today - c.calvings[-1].date).days} дн. без стельности"})
+            elif st == "heifer" and a.birth_date and a.group_code == "heifers_breeding":
+                lists["service"].append({**who(a), "date": a.birth_date + timedelta(days=r.FIRST_SERVICE_AGE_DAYS),
+                                         "late": False, "detail": "тёлка случного возраста"})
+        for rule in r.VET_SCHEDULE:
+            last = c.vet_last.get(rule.action)
+            due, state = r.vet_status(rule, last.date if last else None, a.birth_date, today)
+            if state == "overdue":
+                lists["vet"].append({**who(a), "date": due, "late": True,
+                                     "detail": f"{rule.short}: пропущена кампания {r.campaign_label(rule, due)}"
+                                               + (f", последний раз {last.date:%d.%m.%Y}" if last else ", ни разу")})
+            elif state == "due":
+                campaigns[(rule.short, due)] += 1
+    lists["withdrawal"] = withdrawal_list(s)["items"]
+    for k, v in lists.items():
+        if k != "withdrawal":
+            v.sort(key=lambda x: x["date"])
+    upcoming = [{"action": action, "month": f"{r.MONTHS_RU[d.month]} {d.year}", "starts": d, "heads": cnt}
+                for (action, d), cnt in sorted(campaigns.items(), key=lambda x: x[0][1])]
+    return {"as_of": today, "horizon_days": horizon_days, "lists": lists,
+            "counts": {k: len(v) for k, v in lists.items()}, "campaigns": upcoming}
+
+
+def search(s: Session, q: str | None, group: str | None, status: str | None, sex: str | None,
+           flag: str | None, offset: int, limit: int) -> dict:
+    stmt = select(m.Animal)
+    if q:
+        q = q.strip()
+        digits = "".join(ch for ch in q if ch.isdigit())
+        conds = [m.Animal.name.ilike(f"%{q}%")]
+        if digits:
+            conds.append(m.Animal.inzh.like(f"%{digits}%"))
+            if len(digits) <= 5:
+                conds.append(m.Animal.inv_no == int(digits))
+                sub = select(m.InvTenure.animal_id).where(m.InvTenure.inv_no == int(digits))
+                conds.append(m.Animal.id.in_(sub))
+        from sqlalchemy import or_
+        stmt = stmt.where(or_(*conds))
+    if group:
+        stmt = stmt.where(m.Animal.group_code == group)
+    if status == "active":
+        stmt = stmt.where(m.Animal.status == "active")
+    elif status == "gone":
+        stmt = stmt.where(m.Animal.status != "active")
+    if sex:
+        stmt = stmt.where(m.Animal.sex == sex)
+    if flag == "issues":
+        stmt = stmt.where(m.Animal.id.in_(select(m.DataIssue.animal_id).where(
+            m.DataIssue.status == "open", m.DataIssue.severity != "info")))
+    elif flag == "positive":
+        stmt = stmt.where(m.Animal.id.in_(select(m.VetAction.animal_id).where(m.VetAction.result == "positive")))
+    elif flag == "withdrawal":
+        stmt = stmt.where(m.Animal.id.in_(select(m.Treatment.animal_id).where(
+            m.Treatment.milk_release_date > as_of(s))))
+    total = s.scalar(select(func.count()).select_from(stmt.subquery()))
+    rows = s.scalars(stmt.order_by(m.Animal.status != "active", m.Animal.inv_no, m.Animal.id)
+                     .offset(offset).limit(limit)).all()
+    bulls = bull_names(s)
+    return {"total": total, "items": [{
+        "id": a.id, "inv_no": a.inv_no, "inzh": a.inzh, "name": a.name, "sex": a.sex, "breed": a.breed,
+        "birth_date": a.birth_date, "group": group_name(a.group_code), "status": a.status,
+        "status_label": r.STATUS_LABELS.get(a.status, a.status), "sire": bulls.get(a.sire_code),
+        "exit_date": a.exit_date,
+    } for a in rows]}

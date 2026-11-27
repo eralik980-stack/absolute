@@ -1,0 +1,118 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { fmtDate, heads } from "../api";
+import { AnimalLink, ErrorBox, Figure, Loading, useApi, useSession } from "../components/ui";
+
+type Item = { id: number; inv_no: number | null; name: string | null; group: string | null; date: string; late: boolean; detail: string };
+type Tasks = {
+  as_of: string;
+  lists: Record<string, Item[]> & { withdrawal: { id: number; inv_no: number; name: string | null; group: string; drug: string; release: string; days_left: number; diagnosis: string }[] };
+  counts: Record<string, number>;
+  campaigns: { action: string; month: string; heads: number }[];
+};
+
+const LISTS: { key: string; title: string; who: string[]; hint: string }[] = [
+  { key: "calving", title: "Ожидаемые отёлы", who: ["zootech", "operator", "manager"], hint: "по дате стельного осеменения + 280 дней" },
+  { key: "preg_check", title: "УЗИ на стельность", who: ["zootech", "vet", "manager"], hint: "30–40 дней после осеменения" },
+  { key: "dry_off", title: "Запуск в сухостой", who: ["zootech", "operator", "manager"], hint: "за 60 дней до отёла" },
+  { key: "service", title: "Готовы к осеменению", who: ["zootech", "manager"], hint: "50+ дней после отёла, не стельные" },
+  { key: "vet", title: "Пропущены в ветмероприятиях", who: ["vet", "manager", "zootech"], hint: "не попали в плановую кампанию" },
+];
+
+export default function Today() {
+  const { user } = useSession();
+  const [days, setDays] = useState(7);
+  const { data, error } = useApi<Tasks>(`/api/tasks?days=${days}`);
+  if (error) return <ErrorBox msg={error} />;
+  if (!data) return <Loading />;
+  const mine = LISTS.filter((l) => l.who.includes(user!.role));
+  const rest = LISTS.filter((l) => !l.who.includes(user!.role));
+  const wd = data.lists.withdrawal;
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <div>
+          <h1>План на {fmtDate(data.as_of)}</h1>
+          <p className="muted">Что нужно сделать по стаду. Списки собраны из журналов осеменений, отёлов, лечения и ветмероприятий.</p>
+        </div>
+        <div className="seg" role="group" aria-label="Горизонт">
+          {[1, 7, 14, 30].map((d) => (
+            <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d === 1 ? "Сегодня" : `${d} дн.`}</button>
+          ))}
+        </div>
+      </div>
+
+      {wd.length > 0 && (
+        <Link to="/stoplist" className="flag critical" style={{ textDecoration: "none" }}>
+          <span style={{ fontSize: 20 }} aria-hidden>⛔</span>
+          <span>
+            Молоко {wd.length} {wd.length === 1 ? "коровы" : "коров"} нельзя сдавать в общий танк:{" "}
+            {wd.map((w) => `инв. ${w.inv_no} (до ${fmtDate(w.release)})`).join(", ")}. Открыть стоп-лист.
+          </span>
+        </Link>
+      )}
+
+      <div className="figures">
+        {LISTS.map((l) => (
+          <Figure key={l.key} value={data.counts[l.key] ?? 0} label={l.title} tone={l.key === "vet" && data.counts.vet ? "warn" : undefined} />
+        ))}
+      </div>
+
+      {data.campaigns.length > 0 && (
+        <section className="panel">
+          <header><h2>Ближайшие ветеринарные кампании</h2><span className="faint">по графику комплекса</span></header>
+          <table>
+            <tbody>
+              {data.campaigns.map((c) => (
+                <tr key={c.action + c.month}>
+                  <td>{c.action}</td>
+                  <td>{c.month}</td>
+                  <td className="r"><b>{heads(c.heads)}</b> подлежат</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      <div className="grid g2">
+        {[...mine, ...rest].map((l) => (
+          <TaskList key={l.key} title={l.title} hint={l.hint} items={data.lists[l.key] ?? []} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TaskList({ title, hint, items }: { title: string; hint: string; items: Item[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, 8);
+  return (
+    <section className="panel">
+      <header>
+        <h2>{title} <span className="faint">{items.length}</span></h2>
+        <span className="faint">{hint}</span>
+      </header>
+      {items.length === 0 ? (
+        <div className="empty">Ничего не запланировано</div>
+      ) : (
+        <table>
+          <tbody>
+            {shown.map((it, i) => (
+              <tr key={`${it.id}-${i}`}>
+                <td><AnimalLink a={it} /></td>
+                <td className="muted">{it.group ?? "—"}<div className="faint">{it.detail}</div></td>
+                <td className="r">{it.late ? <span className="pill stop">{fmtDate(it.date)}</span> : fmtDate(it.date)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {items.length > 8 && (
+        <div style={{ padding: 12 }}>
+          <button className="btn sm" onClick={() => setAll(!all)}>{all ? "Свернуть" : `Показать все ${items.length}`}</button>
+        </div>
+      )}
+    </section>
+  );
+}

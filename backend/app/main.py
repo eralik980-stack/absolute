@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+from contextlib import asynccontextmanager
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -27,13 +28,21 @@ from .services.cache import cached
 from .services.common import as_of, bull_names
 from .services.passport import build_passport
 
-app = FastAPI(title="BoviID — цифровой паспорт КРС", version="1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-
-
-@app.on_event("startup")
-def _startup() -> None:
+@asynccontextmanager
+async def lifespan(_: FastAPI):
     init_db()
+    seed = os.environ.get("BOVIID_SEED_XLSX")
+    if seed and Path(seed).exists():  # first start of a fresh installation: migrate the farm's workbook
+        from .db import SessionLocal
+
+        with SessionLocal() as s:
+            if not s.scalar(select(func.count()).select_from(m.Animal)):
+                import_workbook(s, seed, Path(seed).name)
+    yield
+
+
+app = FastAPI(title="BoviID — цифровой паспорт КРС", version="1.0", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 
 DB = Depends(get_session)

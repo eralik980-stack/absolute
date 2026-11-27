@@ -890,6 +890,23 @@ def write(session: Session, imp: Importer) -> None:
             session.execute(insert(model), rows)
     if imp.issues:
         session.execute(insert(m.DataIssue), imp.issues)
+    _sync_sequences(session)
+
+
+def _sync_sequences(session: Session) -> None:
+    """Rows above were inserted with explicit ids; on PostgreSQL the id sequences must
+    be moved past them, or the first record entered in the app collides."""
+    if session.get_bind().dialect.name != "postgresql":
+        return
+    from sqlalchemy import text
+
+    for _, model in _TABLES:
+        table = model.__table__
+        if "id" not in table.c:
+            continue
+        session.execute(text(
+            f"SELECT setval(pg_get_serial_sequence('{table.name}', 'id'), "
+            f"COALESCE((SELECT MAX(id) FROM {table.name}), 0) + 1, false)"))
 
 
 def import_workbook(session: Session, src: str | Path | BinaryIO, file_name: str | None = None) -> dict:

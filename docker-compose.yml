@@ -1,0 +1,40 @@
+# Production: PostgreSQL + BoviID + Caddy (automatic HTTPS).
+#   cp .env.example .env   # set DOMAIN and POSTGRES_PASSWORD
+#   put the farm workbook to ./seed/farm.xlsx (migrated once, on first start)
+#   docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: boviid
+      POSTGRES_USER: boviid
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U boviid"]
+      interval: 5s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DATABASE_URL: postgresql+psycopg://boviid:${POSTGRES_PASSWORD}@db:5432/boviid
+      BOVIID_SEED_XLSX: /seed/farm.xlsx
+      BOVIID_AS_OF: ${BOVIID_AS_OF:-}
+    volumes: ["./seed:/seed:ro"]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    command: caddy reverse-proxy --from ${DOMAIN:?set DOMAIN in .env} --to app:8000
+    volumes: [caddy:/data]
+    depends_on: [app]
+
+volumes:
+  pgdata:
+  caddy:

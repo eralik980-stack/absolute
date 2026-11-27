@@ -133,7 +133,8 @@ def incomplete_animals(s: Session, herd: dict[int, Cow] | None, today: date, lim
             if state == "overdue":
                 gaps.append(f"пропущено: {rule.short}")
         for cal in c.calvings:
-            if cal.date - timedelta(days=300) >= date(2022, 3, 1) and not any(
+            bought_in_calf = a.arrival_date is not None and (cal.date - a.arrival_date).days < 280
+            if cal.date - timedelta(days=300) >= date(2022, 3, 1) and not bought_in_calf and not any(
                     timedelta(days=250) <= cal.date - i.date <= timedelta(days=300) for i in c.insems):
                 gaps.append(f"нет осеменения перед отёлом {cal.date:%d.%m.%Y}")
         if gaps:

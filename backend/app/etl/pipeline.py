@@ -32,6 +32,11 @@ from .. import models as m
 from . import normalize as n
 from .source import Row, read_workbook
 
+def verdicts_key(reg_ok: bool, jour_ok: bool) -> bool:
+    """True when a person has to decide (neither source fits)."""
+    return not reg_ok and not jour_ok
+
+
 def _fmt(d: date | None) -> str:
     return d.strftime("%d.%m.%Y") if d else "дата не указана"
 
@@ -76,6 +81,8 @@ class Importer:
         self.activity: dict[int, list[date]] = defaultdict(list)
         self.evidence: dict[int, list[tuple[date, str]]] = defaultdict(list)
         self._deferred_disposals: list[Row] = []
+        self._by_animal: dict[str, dict[int, list[dict]]] = {}
+        self.group_verdicts: dict[str, int] = {}
 
     # ------------------------------------------------------------------ utils
     def issue(self, sheet: str, row: int | None, code: str, severity: str, message: str,
@@ -699,17 +706,90 @@ class Importer:
                 continue
             if aid not in last_move or mv["date"] >= last_move[aid]["date"]:
                 last_move[aid] = mv
+        today = self.as_of()
+        verdicts: Counter = Counter()
         for aid, a in self.animals.items():
             if a["status"] != n.STATUS_ACTIVE:
                 continue
             mv = last_move.get(aid)
             if a.get("group_code") is None and mv:
                 a["group_code"] = mv["to_group"]
-            elif mv and a.get("group_code") != mv["to_group"]:
-                self.issue("Реестр", a.get("source_row"), "group_mismatch", "info",
-                           f"В реестре группа «{n.GROUP_BY_CODE[a['group_code']].name}», а по журналу перемещений "
-                           f"последний перевод {_fmt(mv['date'])} — в «{n.GROUP_BY_CODE[mv['to_group']].name}».",
-                           animal_id=aid)
+                continue
+            if not mv or a.get("group_code") == mv["to_group"]:
+                continue
+            reg, jour = a["group_code"], mv["to_group"]
+            expected, why = self.expected_groups(aid, today)
+            reg_ok, jour_ok = reg in expected, jour in expected
+            reg_name, jour_name = n.GROUP_BY_CODE[reg].name, n.GROUP_BY_CODE[jour].name
+            head = (f"В реестре группа «{reg_name}», а по журналу перемещений последний перевод "
+                    f"{_fmt(mv['date'])} — в «{jour_name}».")
+            if jour_ok and not reg_ok:
+                a["group_code"] = jour
+                verdicts["journal"] += 1
+                msg = f"{head} Принята группа по журналу: {why}. Реестр устарел."
+            elif reg_ok and not jour_ok:
+                verdicts["register"] += 1
+                msg = f"{head} Принята группа по реестру: {why}. В журнал не внесён перевод — внесите его."
+            elif reg_ok and jour_ok:
+                a["group_code"] = jour
+                verdicts["both_plausible"] += 1
+                msg = (f"{head} Обе группы возможны ({why}); принята группа по журналу — у перевода есть дата, "
+                       f"у записи реестра нет.")
+            else:
+                verdicts["unclear"] += 1
+                msg = f"{head} Ни одна не подходит по физиологии ({why}). Уточните в коровнике."
+            self.issue("Реестр", a.get("source_row"), "group_mismatch", "warning" if verdicts_key(reg_ok, jour_ok) else "info",
+                       msg, animal_id=aid, payload={"register": reg, "journal": jour,
+                                                    "expected": sorted(expected)})
+        self.group_verdicts = dict(verdicts)
+
+    def as_of(self) -> date:
+        dates = [r["date"] for key in ("movement", "insemination", "calving", "milk_test")
+                 for r in self.records[key] if r["date"]]
+        return max(dates) if dates else date.today()
+
+    def expected_groups(self, aid: int, today: date) -> tuple[set[str], str]:
+        """Groups an animal can physiologically be in today, and why."""
+        a = self.animals[aid]
+        calvings = sorted(c["date"] for c in self.records_by_animal("calving", aid))
+        last_cal = calvings[-1] if calvings else None
+        services = [i for i in self.records_by_animal("insemination", aid)
+                    if i["preg_result"] == "pregnant" and (last_cal is None or i["date"] > last_cal)]
+        if services:
+            due = max(i["date"] for i in services) + timedelta(days=280)
+            to_due = (due - today).days
+            if to_due <= 60:
+                return {"dry", "maternity", "hospital"}, f"стельная, отёл ожидается {_fmt(due)} — пора быть в сухостое"
+            if last_cal is None:
+                return {"in_calf_heifers", "heifers_breeding", "hospital"}, f"стельная нетель, отёл {_fmt(due)}"
+            return ({"peak", "milking_1", "milking_2", "fresh", "hospital"},
+                    f"стельная, до отёла {to_due} дн. — ещё в дойке")
+        if last_cal is not None:
+            since = (today - last_cal).days
+            if since <= 21:
+                return {"fresh", "maternity", "hospital"}, f"отёл {_fmt(last_cal)}, {since} дн. назад"
+            return {"fresh", "peak", "milking_1", "milking_2", "hospital"}, f"дойная, отёл {_fmt(last_cal)}"
+        birth = a.get("birth_date")
+        if birth is None:
+            return set(n.GROUP_BY_CODE), "дата рождения неизвестна"
+        months = (today - birth).days / 30.4
+        if months < 3:
+            return {"prophylactic", "calves_0_3", "hospital"}, f"телёнок {months:.0f} мес."
+        if months < 6:
+            return {"calves_0_3", "heifers_3_6", "hospital"}, f"возраст {months:.0f} мес."
+        if months < 12:
+            return {"heifers_3_6", "heifers_6_12", "hospital"}, f"возраст {months:.0f} мес."
+        return {"heifers_6_12", "heifers_breeding", "in_calf_heifers", "hospital"}, f"тёлка {months:.0f} мес."
+
+    def records_by_animal(self, table: str, aid: int) -> list[dict]:
+        idx = self._by_animal.get(table)
+        if idx is None:
+            idx = defaultdict(list)
+            for r in self.records[table]:
+                if r.get("animal_id") is not None:
+                    idx[r["animal_id"]].append(r)
+            self._by_animal[table] = idx
+        return idx.get(aid, [])
 
     # ----------------------------------------------------------------- run
     def run(self):
@@ -775,6 +855,7 @@ def build_report(imp: Importer, seconds: float, file_name: str) -> dict:
         },
         "sheets": {k: v.as_dict() for k, v in imp.stats.items()},
         "fixes": dict(imp.fixes.most_common()),
+        "group_conflicts": imp.group_verdicts,
         "issues": {"total": len(imp.issues), "by_severity": dict(sev), "by_code": dict(codes.most_common())},
     }
 

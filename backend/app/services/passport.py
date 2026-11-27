@@ -263,7 +263,8 @@ def completeness_checks(a, mother, insems, calvings, milk, vet, schedule, today)
                        "ok": not any(x["state"] == "overdue" for x in schedule)})
     for c in calvings:
         has_service = any(timedelta(days=250) <= c.date - i.date <= timedelta(days=300) for i in insems)
-        if c.date - timedelta(days=300) >= date(2022, 3, 1):  # journal starts in 2022
+        bought_in_calf = a.arrival_date is not None and (c.date - a.arrival_date).days < 280
+        if c.date - timedelta(days=300) >= date(2022, 3, 1) and not bought_in_calf:  # journal starts in 2022
             checks.append({"key": f"service_{c.id}", "label": f"Осеменение перед отёлом {c.date:%d.%m.%Y}",
                            "ok": has_service})
     for c in calvings:

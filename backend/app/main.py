@@ -23,6 +23,7 @@ from .etl.normalize import GROUPS, GROUP_BY_CODE
 from .etl.pipeline import import_workbook
 from .etl.source import SourceError
 from .services import herd as herd_svc
+from .services.cache import cached
 from .services.common import as_of, bull_names
 from .services.passport import build_passport
 
@@ -67,25 +68,25 @@ def meta(s: Session = DB):
 
 @app.get("/api/herd")
 def herd(s: Session = DB):
-    return herd_svc.overview(s)
+    return cached(s, ("herd",), lambda: herd_svc.overview(s))
 
 
 @app.get("/api/herd/incomplete")
 def herd_incomplete(limit: int = 200, s: Session = DB):
-    items = herd_svc.incomplete_animals(s, None, as_of(s), limit=None)
+    items = cached(s, ("incomplete",), lambda: herd_svc.incomplete_animals(s, None, as_of(s), limit=None))
     return {"total": len(items), "items": items[:limit]}
 
 
 @app.get("/api/tasks")
 def tasks(days: int = Query(7, ge=1, le=60), s: Session = DB):
-    return herd_svc.tasks(s, days)
+    return cached(s, ("tasks", days), lambda: herd_svc.tasks(s, days))
 
 
 @app.get("/api/analytics")
 def analytics(s: Session = DB):
     from .services import analytics as an
 
-    return an.overview(s)
+    return cached(s, ("analytics",), lambda: an.overview(s))
 
 
 @app.get("/api/mastitis-watch")

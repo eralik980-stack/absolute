@@ -31,25 +31,39 @@ class Cow:
     issues: int = 0
 
 
+@dataclass
+class LastAction:
+    date: date
+    result: str | None = None
+
+
 def load_active(s: Session) -> dict[int, Cow]:
+    """The active herd with just what the herd views need. Heavy tables are
+    aggregated in the database (last vet action per type, open withdrawals) and
+    light ones are read as plain column tuples, never as ORM objects."""
     herd = {a.id: Cow(a) for a in s.scalars(select(m.Animal).where(m.Animal.status == "active"))}
-    ids = list(herd)
+    active = select(m.Animal.id).where(m.Animal.status == "active").scalar_subquery()
 
-    def rows(model):
-        return s.scalars(select(model).where(model.animal_id.in_(ids)).order_by(model.date)).all()
-
-    for i in rows(m.Insemination):
-        herd[i.animal_id].insems.append(i)
-    for c in rows(m.Calving):
-        herd[c.animal_id].calvings.append(c)
-    for v in rows(m.VetAction):
-        herd[v.animal_id].vet_last[v.action] = v
-        if v.result == "positive":
-            herd[v.animal_id].positives.append(v)
-    for t in rows(m.Treatment):
-        herd[t.animal_id].treatments.append(t)
+    for row in s.execute(select(m.Insemination.animal_id, m.Insemination.date, m.Insemination.preg_result,
+                                m.Insemination.bull_code).where(m.Insemination.animal_id.in_(active))
+                         .order_by(m.Insemination.date)):
+        herd[row.animal_id].insems.append(row)
+    for row in s.execute(select(m.Calving.animal_id, m.Calving.date).where(m.Calving.animal_id.in_(active))
+                         .order_by(m.Calving.date)):
+        herd[row.animal_id].calvings.append(row)
+    for aid, action, last in s.execute(select(m.VetAction.animal_id, m.VetAction.action, func.max(m.VetAction.date))
+                                       .where(m.VetAction.animal_id.in_(active))
+                                       .group_by(m.VetAction.animal_id, m.VetAction.action)):
+        herd[aid].vet_last[action] = LastAction(last)
+    for aid, d in s.execute(select(m.VetAction.animal_id, func.min(m.VetAction.date)).where(
+            m.VetAction.animal_id.in_(active), m.VetAction.result == "positive").group_by(m.VetAction.animal_id)):
+        herd[aid].positives.append(LastAction(d, "positive"))
+    today = as_of(s)
+    for row in s.execute(select(m.Treatment.animal_id, m.Treatment.milk_release_date).where(
+            m.Treatment.animal_id.in_(active), m.Treatment.milk_release_date > today)):
+        herd[row.animal_id].treatments.append(row)
     for aid, cnt in s.execute(select(m.DataIssue.animal_id, func.count()).where(
-            m.DataIssue.animal_id.in_(ids), m.DataIssue.status == "open", m.DataIssue.severity != "info")
+            m.DataIssue.animal_id.in_(active), m.DataIssue.status == "open", m.DataIssue.severity != "info")
             .group_by(m.DataIssue.animal_id)):
         herd[aid].issues = cnt
     return herd

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDate, heads } from "../api";
 import { AnimalLink, ErrorBox, Figure, Loading, useApi, useSession } from "../components/ui";
+import { VoiceButton } from "../components/VoiceEntry";
 
 type Item = { id: number; inv_no: number | null; name: string | null; group: string | null; date: string; late: boolean; detail: string };
 type Tasks = {
@@ -22,7 +23,7 @@ const LISTS: { key: string; title: string; who: string[]; hint: string }[] = [
 export default function Today() {
   const { user } = useSession();
   const [days, setDays] = useState(7);
-  const { data, error } = useApi<Tasks>(`/api/tasks?days=${days}`);
+  const { data, error, reload } = useApi<Tasks>(`/api/tasks?days=${days}`);
   if (error) return <ErrorBox msg={error} />;
   if (!data) return <Loading />;
   const mine = LISTS.filter((l) => l.who.includes(user!.role));
@@ -35,10 +36,13 @@ export default function Today() {
           <h1>План на {fmtDate(data.as_of)}</h1>
           <p className="muted">Что нужно сделать по стаду. Списки собраны из журналов осеменений, отёлов, лечения и ветмероприятий.</p>
         </div>
+        <div className="row">
+        <VoiceButton onSaved={reload} />
         <div className="seg" role="group" aria-label="Горизонт">
           {[1, 7, 14, 30].map((d) => (
             <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>{d === 1 ? "Сегодня" : `${d} дн.`}</button>
           ))}
+        </div>
         </div>
       </div>
 
@@ -67,13 +71,15 @@ export default function Today() {
                 <tr key={c.action + c.month}>
                   <td>{c.action}</td>
                   <td>{c.month}</td>
-                  <td className="r"><b>{heads(c.heads)}</b> подлежат</td>
+                  <td className="r"><b>{heads(c.heads)}</b> {c.heads % 10 === 1 && c.heads % 100 !== 11 ? "подлежит" : "подлежат"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </section>
       )}
+
+      {["vet", "manager"].includes(user!.role) && <MastitisWatch />}
 
       <div className="grid g2">
         {[...mine, ...rest].map((l) => (
@@ -113,6 +119,35 @@ function TaskList({ title, hint, items }: { title: string; hint: string; items: 
           <button className="btn sm" onClick={() => setAll(!all)}>{all ? "Свернуть" : `Показать все ${items.length}`}</button>
         </div>
       )}
+    </section>
+  );
+}
+
+type Watch = { count: number; threshold: number; items: { id: number; inv_no: number; name: string | null; group: string; date: string; scc: number; milk: number; in_a_row: number }[] };
+
+function MastitisWatch() {
+  const { data } = useApi<Watch>("/api/mastitis-watch");
+  const [all, setAll] = useState(false);
+  if (!data || data.count === 0) return null;
+  const shown = all ? data.items : data.items.slice(0, 6);
+  return (
+    <section className="panel">
+      <header>
+        <h2>Скрытый мастит: осмотреть <span className="faint">{data.count}</span></h2>
+        <span className="faint">соматика ≥ {data.threshold} тыс./мл на последней контрольной дойке, лечения не было</span>
+      </header>
+      <table>
+        <tbody>
+          {shown.map((x) => (
+            <tr key={x.id}>
+              <td><AnimalLink a={x} /><div className="faint">{x.group}</div></td>
+              <td className="r num"><b style={{ color: x.scc >= 700 ? "var(--stop)" : undefined }}>{Math.round(x.scc)}</b> <span className="faint">тыс./мл</span></td>
+              <td className="r">{x.in_a_row > 1 ? <span className="pill stop">{x.in_a_row} дойки подряд</span> : <span className="pill warn">впервые</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {data.count > 6 && <div style={{ padding: 12 }}><button className="btn sm" onClick={() => setAll(!all)}>{all ? "Свернуть" : `Показать все ${data.count}`}</button></div>}
     </section>
   );
 }

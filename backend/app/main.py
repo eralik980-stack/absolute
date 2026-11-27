@@ -95,6 +95,19 @@ def mastitis_watch(s: Session = DB):
     return an.subclinical_mastitis(s)
 
 
+class VoiceIn(BaseModel):
+    text: str = Field(min_length=3, max_length=500)
+
+
+@app.post("/api/voice/parse")
+def voice_parse(body: VoiceIn, s: Session = DB):
+    """Turn one spoken or typed phrase into a record draft. Nothing is saved here:
+    the user confirms the draft, and the normal entry endpoint stores it."""
+    from .services import voice
+
+    return voice.parse(s, body.text)
+
+
 @app.get("/api/withdrawal")
 def withdrawal(s: Session = DB):
     return herd_svc.withdrawal_list(s)

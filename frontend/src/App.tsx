@@ -10,6 +10,7 @@ import Passport from "./pages/Passport";
 import Certificate from "./pages/Certificate";
 import StopList from "./pages/StopList";
 import DataQuality from "./pages/DataQuality";
+import Analytics from "./pages/Analytics";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(storedUser());
@@ -64,6 +65,7 @@ export default function App() {
               <Route path="/animals/:id" element={<Passport />} />
               <Route path="/stoplist" element={<StopList />} />
               <Route path="/data" element={<DataQuality />} />
+              <Route path="/analytics" element={<Analytics />} />
               <Route path="*" element={<div className="empty">Такой страницы нет. <a href="/">На главную</a></div>} />
             </Routes>
           </main>
@@ -84,13 +86,16 @@ function Side() {
         <span>BoviID<small>паспорт стада</small></span>
       </NavLink>
       <nav className="nav" aria-label="Разделы">
-        <NavLink to="/" end>План дня</NavLink>
-        <NavLink to="/animals">Животные</NavLink>
-        <NavLink to="/herd">Стадо</NavLink>
+        <NavLink to="/" end><Ico d="M4 5h16M4 12h16M4 19h10" />План дня</NavLink>
+        <NavLink to="/animals"><Ico d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5" />Животные</NavLink>
+        <NavLink to="/herd"><Ico d="M4 20V10M10 20V4M16 20v-7M22 20H2" />Стадо</NavLink>
         <NavLink to="/stoplist">
-          Стоп-лист танка {stop.data && stop.data.count > 0 && <span className="count">{stop.data.count}</span>}
+          <Ico d="M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11zM5 5l14 14" />
+          <span className="lbl-long">Стоп-лист танка</span><span className="lbl-short">Стоп-лист</span>
+          {stop.data && stop.data.count > 0 && <span className="count">{stop.data.count}</span>}
         </NavLink>
-        <NavLink to="/data">Данные</NavLink>
+        <NavLink to="/analytics"><Ico d="M3 17l6-6 4 4 8-8M15 7h6v6" />Аналитика</NavLink>
+        <NavLink to="/data"><Ico d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zm0 0v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" />Данные</NavLink>
       </nav>
       {meta && <div className="asof">Данные на {fmtDate(meta.as_of)}</div>}
       <div className="who">
@@ -100,5 +105,12 @@ function Side() {
         <button onClick={signOut}>Сменить роль</button>
       </div>
     </aside>
+  );
+}
+
+function Ico({ d }: { d: string }) {
+  return (
+    <svg className="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8"
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
   );
 }

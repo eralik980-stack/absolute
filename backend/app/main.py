@@ -81,6 +81,20 @@ def tasks(days: int = Query(7, ge=1, le=60), s: Session = DB):
     return herd_svc.tasks(s, days)
 
 
+@app.get("/api/analytics")
+def analytics(s: Session = DB):
+    from .services import analytics as an
+
+    return an.overview(s)
+
+
+@app.get("/api/mastitis-watch")
+def mastitis_watch(s: Session = DB):
+    from .services import analytics as an
+
+    return an.subclinical_mastitis(s)
+
+
 @app.get("/api/withdrawal")
 def withdrawal(s: Session = DB):
     return herd_svc.withdrawal_list(s)

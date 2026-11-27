@@ -4,6 +4,7 @@ import { fmtDate } from "../api";
 import { AnimalLink, ErrorBox, Loading, Tag, useApi } from "../components/ui";
 import { EntryActions } from "../components/EntryForms";
 import MilkChart from "../components/MilkChart";
+import { AuditLog } from "./DataQuality";
 
 type Src = { sheet: string; row: number | null; method: string; by?: string } | null;
 type Brief = { id: number; inv_no: number | null; inzh: string | null; name: string | null; birth_date: string | null; status: string; status_label: string; group: string | null; sex: string | null; breed?: string | null; sire?: string | null };
@@ -342,6 +343,7 @@ function Sources({ p }: { p: PassportData }) {
           <table><tbody>{p.inv_history.map((t, i) => <tr key={i}><td><Tag inv={t.inv_no} size="sm" /></td><td>с {fmtDate(t.from)}</td><td>{t.to ? `по ${fmtDate(t.to)}` : "по сей день"}</td></tr>)}</tbody></table>
         </section>
       </div>
+      <AuditLog animalId={a.id} />
       <section className="panel">
         <header><h2>Вопросы к данным <span className="faint">{p.issues.length}</span></h2><Link to="/data" className="faint">все вопросы</Link></header>
         {p.issues.length === 0 ? <div className="empty">Вопросов нет</div> : (

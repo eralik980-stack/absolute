@@ -71,6 +71,8 @@ export default function DataQuality() {
         </tbody></table></div>
       </section>
 
+      <AuditLog />
+
       <section className="panel">
         <header><h2>Очередь проверки</h2><span className="faint">выберите тип вопроса</span></header>
         <div style={{ padding: 16 }} className="row">
@@ -155,7 +157,15 @@ function Upload({ onDone }: { onDone: () => void }) {
     const fd = new FormData();
     fd.append("file", f);
     try {
-      await api.post("/api/import", fd);
+      try {
+        await api.post("/api/import", fd);
+      } catch (e) {
+        const ae = e as ApiError;
+        if (ae.status !== 409 || !confirm(`${ae.message}
+
+Всё равно заменить?`)) throw e;
+        await api.post("/api/import?force=true", fd);
+      }
       toast("Данные перенесены");
       onDone();
       reloadMeta();
@@ -182,5 +192,28 @@ function Empty() {
       <Upload onDone={() => location.reload()} />
       <p className="faint">Или из командной строки: <code>python -m app.cli import файл.xlsx</code>. <Link to="/">На главную</Link></p>
     </div>
+  );
+}
+
+type Ev = { at: string; user: string; role: string; action: string; animal_id: number | null; animal: string | null; summary: string };
+
+export function AuditLog({ animalId }: { animalId?: number }) {
+  const { data } = useApi<Ev[]>(`/api/audit?limit=30${animalId ? `&animal_id=${animalId}` : ""}`);
+  if (!data) return null;
+  return (
+    <section className="panel">
+      <header><h2>Журнал изменений</h2><span className="faint">кто и что внёс в BoviID</span></header>
+      {data.length === 0 ? <div className="empty">Пока ничего не вносили — данные только перенесены из Excel.</div> : (
+        <div className="scroll-x"><table><tbody>
+          {data.map((e, i) => (
+            <tr key={i}>
+              <td className="faint num">{fmtDate(e.at)} {e.at.slice(11, 16)}</td>
+              <td>{e.user}<div className="faint">{e.role}</div></td>
+              <td><b>{e.action}</b>{e.animal && !animalId && <> · {e.animal_id ? <Link to={`/animals/${e.animal_id}`}>{e.animal}</Link> : e.animal}</>}<div className="muted">{e.summary}</div></td>
+            </tr>
+          ))}
+        </tbody></table></div>
+      )}
+    </section>
   );
 }

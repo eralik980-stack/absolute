@@ -146,6 +146,14 @@ def bull_check(animal_id: int, s: Session = DB):
 # data entry
 # --------------------------------------------------------------------------- #
 
+def audit(s: Session, user: User, action: str, summary: str, a: m.Animal | None = None) -> None:
+    label = None
+    if a is not None:
+        label = f"инв. {a.inv_no}" + (f" ({a.inzh})" if a.inzh else "")
+    s.add(m.AuditEvent(user_name=user.name, role=user.role_label, action=action,
+                       animal_id=a.id if a else None, animal_label=label, summary=summary))
+
+
 def _animal(s: Session, animal_id: int) -> m.Animal:
     a = s.get(m.Animal, animal_id)
     if a is None:
@@ -186,6 +194,8 @@ def add_treatment(animal_id: int, body: TreatmentIn, user: User = Depends(requir
                     diagnosis_detail=d.detail, diagnosis_raw=body.diagnosis, drug=body.drug, dose=body.dose,
                     route=body.route, course_days=body.course_days, milk_withdrawal_days=body.withdrawal_days,
                     milk_release_date=release, vet=user.name, match_method="entry", created_by=user.name)
+    audit(s, user, "лечение", f"{d.name}, {body.drug or 'препарат не указан'}, {body.course_days} дн."
+          + (f", молоко в стоп-лист до {release:%d.%m.%Y}" if release else ""), a)
     s.add(t)
     s.commit()
     return {"id": t.id, "milk_release": release,
@@ -224,6 +234,7 @@ def add_insemination(animal_id: int, body: InseminationIn, user: User = Depends(
     i = m.Insemination(animal_id=a.id, inv_ref=a.inv_no, date=body.date, bull_code=body.bull_code,
                        bull_ref=body.bull_code, sexed_semen=body.sexed_semen, technician=user.name,
                        heat_detection=body.heat_detection, match_method="entry", created_by=user.name)
+    audit(s, user, "осеменение", f"бык {body.bull_code}" + (f", подтверждено при родстве: {rel}" if rel else ""), a)
     s.add(i)
     s.commit()
     return {"id": i.id, "check_from": body.date + timedelta(days=r.PREG_CHECK_AFTER_DAYS[0]),
@@ -244,6 +255,8 @@ def pregnancy_check(insem_id: int, body: PregCheckIn, user: User = Depends(requi
         raise HTTPException(404, "Осеменение не найдено")
     if body.date < i.date:
         raise HTTPException(422, "УЗИ не может быть раньше осеменения")
+    audit(s, user, "УЗИ", f"осеменение {i.date:%d.%m.%Y}: {'стельная' if body.result == 'pregnant' else 'яловая'}",
+          s.get(m.Animal, i.animal_id))
     i.preg_check_date, i.preg_result = body.date, body.result
     s.commit()
     return {"ok": True}
@@ -308,6 +321,8 @@ def add_calving(animal_id: int, body: CalvingIn, user: User = Depends(require("c
     s.add(c)
     s.add(m.Movement(animal_id=a.id, inv_ref=a.inv_no, date=body.date, from_group=a.group_code, to_group="fresh",
                      reason="отёл", match_method="entry", created_by=user.name))
+    audit(s, user, "отёл", f"лактация {c.lactation_no}, телёнок {'тёлочка' if body.calf_sex == 'F' else 'бычок'}"
+          + (f" инв. {body.calf_inv}" if body.calf_inv else ""), a)
     a.group_code = "fresh"
     s.commit()
     return {"id": c.id, "calf_id": calf.id if calf else None, "lactation": c.lactation_no, "warnings": warnings}
@@ -330,6 +345,8 @@ def add_movement(animal_id: int, body: MovementIn, user: User = Depends(require(
         raise HTTPException(422, "Животное уже в этой группе")
     mv = m.Movement(animal_id=a.id, inv_ref=a.inv_no, date=body.date, from_group=a.group_code,
                     to_group=body.to_group, reason=body.reason, match_method="entry", created_by=user.name)
+    audit(s, user, "перевод", f"{GROUP_BY_CODE[a.group_code].name if a.group_code else '—'} → "
+          f"{GROUP_BY_CODE[body.to_group].name}", a)
     a.group_code = body.to_group
     s.add(mv)
     s.commit()
@@ -354,6 +371,8 @@ def add_vet_action(animal_id: int, body: VetActionIn, user: User = Depends(requi
     v = m.VetAction(animal_id=a.id, inzh_ref=a.inzh, date=body.date, kind=kind, action=body.action,
                     method=body.method, batch=body.batch, result=body.result if kind == "test" else None,
                     match_method="entry", created_by=user.name)
+    audit(s, user, "ветмероприятие", body.action + (f": {'ПОЛОЖИТЕЛЬНО' if body.result == 'positive' else 'отрицательно'}"
+                                                    if body.result else ""), a)
     s.add(v)
     s.commit()
     return {"id": v.id}
@@ -379,6 +398,7 @@ def add_milk_test(animal_id: int, body: MilkTestIn, user: User = Depends(require
     t = m.MilkTest(animal_id=a.id, inv_ref=a.inv_no, date=body.date, milk_kg=body.milk_kg, fat_pct=body.fat_pct,
                    protein_pct=body.protein_pct, scc_k=body.scc_k, dim=(body.date - last.date).days,
                    lactation_no=last.lactation_no, match_method="entry", created_by=user.name)
+    audit(s, user, "контрольная дойка", f"{body.milk_kg} кг" + (f", соматика {body.scc_k:.0f}" if body.scc_k else ""), a)
     s.add(t)
     s.commit()
     return {"id": t.id}
@@ -467,6 +487,9 @@ def resolve_issue(issue_id: int, body: ResolveIn, user: User = Depends(require("
         t.animal_id = body.animal_id
         t.match_method = "manual"
         i.animal_id = body.animal_id
+    audit(s, user, "проверка данных", f"{ISSUE_LABELS.get(i.code, i.code)}: "
+          + ("привязано к животному" if body.animal_id else "отмечено как проверенное"),
+          s.get(m.Animal, body.animal_id or i.animal_id) if (body.animal_id or i.animal_id) else None)
     i.status = "resolved"
     i.resolution = body.note or ("Привязано вручную" if body.animal_id else "Проверено")
     i.resolved_by = f"{user.name} ({user.role_label})"
@@ -482,19 +505,42 @@ def import_report(s: Session = DB):
     return {"id": run.id, "started_at": run.started_at, **run.report}
 
 
+def entered_in_app(s: Session) -> int:
+    return sum(s.scalar(select(func.count()).select_from(model).where(model.created_by.is_not(None))) or 0
+               for model in (m.Insemination, m.Calving, m.MilkTest, m.Treatment, m.VetAction, m.Movement))
+
+
 @app.post("/api/import")
-def run_import(file: UploadFile = File(...), user: User = Depends(require("import")), s: Session = DB):
+def run_import(file: UploadFile = File(...), force: bool = False, user: User = Depends(require("import")),
+               s: Session = DB):
     if not (file.filename or "").lower().endswith((".xlsx", ".xlsm")):
         raise HTTPException(422, "Нужен файл Excel (.xlsx)")
+    entered = entered_in_app(s)
+    if entered and not force:
+        raise HTTPException(409, f"В BoviID уже внесено {entered} записей. Повторный перенос из Excel заменит "
+                                 f"базу и они пропадут. Перенос нужен один раз — при запуске.")
     with tempfile.NamedTemporaryFile(suffix=".xlsx", delete=False) as tmp:
         tmp.write(file.file.read())
         path = tmp.name
     try:
-        return import_workbook(s, path, file.filename)
+        report = import_workbook(s, path, file.filename)
+        audit(s, user, "перенос данных", f"файл «{file.filename}»: {report['animals']['total']} животных"
+              + (f", заменено {entered} записей, внесённых вручную" if entered else ""))
+        s.commit()
+        return report
     except SourceError as e:
         raise HTTPException(422, str(e)) from e
     finally:
         os.unlink(path)
+
+
+@app.get("/api/audit")
+def audit_log(animal_id: int | None = None, limit: int = Query(50, le=500), s: Session = DB):
+    stmt = select(m.AuditEvent).order_by(m.AuditEvent.id.desc()).limit(limit)
+    if animal_id is not None:
+        stmt = stmt.where(m.AuditEvent.animal_id == animal_id)
+    return [{"at": e.at, "user": e.user_name, "role": e.role, "action": e.action, "animal_id": e.animal_id,
+             "animal": e.animal_label, "summary": e.summary} for e in s.scalars(stmt)]
 
 
 @app.get("/api/me")

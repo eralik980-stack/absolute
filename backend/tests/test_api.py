@@ -83,3 +83,16 @@ def test_review_queue_links_treatment_by_name(client):
     assert r.status_code == 200
     p = client.get(f"/api/animals/{pick}").json()
     assert any(t["source"]["method"] == "manual" for t in p["health"]["treatments"])
+
+
+def test_audit_log_records_entries(client):
+    log = client.get("/api/audit").json()
+    actions = {e["action"] for e in log}
+    assert {"лечение", "осеменение", "проверка данных"} <= actions
+    assert all(e["user"] for e in log)
+
+
+def test_reimport_refused_when_app_has_entries(client):
+    with open(DATA, "rb") as f:
+        r = client.post("/api/import", files={"file": ("farm.xlsx", f)}, headers={"X-User": "manager"})
+    assert r.status_code == 409

@@ -261,3 +261,18 @@ class ImportRun(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     file_name: Mapped[str] = mapped_column(String(200))
     report: Mapped[dict] = mapped_column(JSON)
+
+
+class AuditEvent(Base):
+    """Who entered or changed what, and when. Never deleted, not touched by re-imports."""
+
+    __tablename__ = "audit_event"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), index=True)
+    user_name: Mapped[str] = mapped_column(String(80))
+    role: Mapped[str] = mapped_column(String(40))
+    action: Mapped[str] = mapped_column(String(40))
+    animal_id: Mapped[int | None] = mapped_column(Integer, index=True)  # no FK: survives re-import
+    animal_label: Mapped[str | None] = mapped_column(String(80))
+    summary: Mapped[str] = mapped_column(Text)

@@ -28,7 +28,8 @@ export type PassportData = {
   };
   movements: { date: string; from: string | null; to: string | null; reason: string | null; source: Src }[];
   disposal: { date: string; kind: string; reason: string | null; weight: number | null; act_no: string | null }[];
-  flags: { level: string; code: string; text: string }[];
+  flags: { level: string; code: string; text: string; refs?: string[] }[];
+  sale_check: { ok: boolean; text: string; ref: string } | null;
   completeness: { score: number; checks: { key: string; label: string; ok: boolean }[] };
   timeline: { date: string; kind: string; title: string; detail: string | null; source: Src }[];
   issues: { id: number; code: string; severity: string; message: string; status: string; sheet: string; row: number | null }[];
@@ -76,7 +77,9 @@ export default function Passport() {
       {p.flags.length > 0 && (
         <div className="stack" style={{ gap: 8 }}>
           {p.flags.map((f, i) => (
-            <div key={i} className={`flag ${f.level}`} role={f.level === "critical" ? "alert" : undefined}>{f.text}</div>
+            <div key={i} className={`flag ${f.level}`} role={f.level === "critical" ? "alert" : undefined}>
+              <div>{f.text}{f.refs && <div className="faint" style={{ fontWeight: 400, marginTop: 2 }}>{f.refs.join("; ")}</div>}</div>
+            </div>
           ))}
         </div>
       )}

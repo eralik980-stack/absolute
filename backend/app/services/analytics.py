@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session, aliased
 
 from .. import models as m
+from ..domain import regulations as reg
 from ..domain import rules as r
 from .common import as_of, bull_names, group_name
 
@@ -145,18 +146,34 @@ def culling(s: Session) -> dict:
 
 
 def leukosis(s: Session) -> dict:
-    rows = s.execute(select(m.VetAction.date, m.Animal).join(m.Animal, m.Animal.id == m.VetAction.animal_id)
-                     .where(m.VetAction.result == "positive").order_by(m.VetAction.date)).all()
-    seen: dict[int, dict] = {}
-    for d, a in rows:
-        seen.setdefault(a.id, {"id": a.id, "inv_no": a.inv_no, "name": a.name, "positive_since": d,
-                               "status": r.STATUS_LABELS.get(a.status), "active": a.status == "active",
-                               "group": group_name(a.group_code)})
-    items = sorted(seen.values(), key=lambda x: (not x["active"], x["positive_since"]))
-    return {"positive_animals": len(items), "still_in_herd": sum(1 for x in items if x["active"]),
-            "in_milking": sum(1 for x in items if x["active"] and x["group"] in
-                              ("Новотельные", "Раздой", "Дойное 1", "Дойное 2")),
-            "items": items}
+    """Leukosis cases by their latest result, against Ветправила РК пп. 1199–1202."""
+    today = as_of(s)
+    tests: dict[int, list] = defaultdict(list)
+    for aid, d, res in s.execute(select(m.VetAction.animal_id, m.VetAction.date, m.VetAction.result)
+                                 .where(m.VetAction.action == reg.LEUKOSIS_ACTION, m.VetAction.animal_id.is_not(None))):
+        tests[aid].append((d, res))
+    ever_positive = [aid for aid, t in tests.items() if any(res == "positive" for _, res in t)]
+    animals = {a.id: a for a in s.scalars(select(m.Animal).where(m.Animal.id.in_(ever_positive)))}
+    items = []
+    for aid in ever_positive:
+        a, st = animals[aid], reg.leukosis_status(tests[aid])
+        items.append({"id": a.id, "inv_no": a.inv_no, "name": a.name, "status": r.STATUS_LABELS.get(a.status),
+                      "active": a.status == "active", "group": group_name(a.group_code), "state": st.state,
+                      "positive_since": st.positive_date, "last_test": st.last_date,
+                      "retest_due": st.retest_due, "retested_after_days": st.retested_after_days})
+    items.sort(key=lambda x: (x["state"] != "open", not x["active"], x["positive_since"]))
+    open_active = [x for x in items if x["state"] == "open" and x["active"]]
+    cleared = [x for x in items if x["state"] == "cleared"]
+    late_retest = [x for x in cleared if (x["retested_after_days"] or 0) > reg.RETEST_DAYS + 30]
+    return {
+        "positive_animals": len(items), "open_in_herd": len(open_active),
+        "open_overdue": sum(1 for x in open_active if x["retest_due"] and x["retest_due"] < today),
+        "in_milking": sum(1 for x in open_active if x["group"] in ("Новотельные", "Раздой", "Дойное 1", "Дойное 2")),
+        "cleared": len(cleared), "late_retest": len(late_retest),
+        "culled": sum(1 for x in items if not x["active"]),
+        "refs": [c.ref for c in (reg.LEUKOSIS_CONFIRM, reg.LEUKOSIS_RETEST, reg.LEUKOSIS_SLAUGHTER)],
+        "items": items,
+    }
 
 
 def milk_trend(s: Session) -> list[dict]:

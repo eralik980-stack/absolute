@@ -49,11 +49,15 @@ export default function Certificate() {
             <dt>Статус</dt><dd>{a.status === "active" ? `в стаде, ${a.group ?? ""}` : `${a.status_label} ${fmtDate(a.exit_date)}`}</dd>
           </dl>
         </div>
-        {positives.length > 0 ? (
-          <div className="flag critical">Есть положительные результаты: {positives.map((t) => `${t.action} ${fmtDate(t.date)}`).join("; ")}.</div>
-        ) : (
-          <div className="flag info">Положительных результатов диагностических исследований за весь период учёта нет.</div>
+        {p.sale_check && (
+          <div className={`flag ${p.sale_check.ok ? "info" : "critical"}`}>
+            <div>Продажа: {p.sale_check.text}<div className="faint" style={{ fontWeight: 400 }}>{p.sale_check.ref}</div></div>
+          </div>
         )}
+        {p.flags.filter((f) => f.code.startsWith("leukosis") || f.code === "milk_withdrawal").map((f) => (
+          <div key={f.code} className={`flag ${f.level}`}>{f.text}</div>
+        ))}
+        {positives.length === 0 && <div className="flag info">Положительных результатов диагностических исследований за весь период учёта нет.</div>}
         <section>
           <h2 style={{ marginBottom: 8 }}>Исследования и вакцинации (последние)</h2>
           <table><thead><tr><th>Мероприятие</th><th>Дата</th><th>Препарат / метод, серия</th><th>Результат</th></tr></thead>

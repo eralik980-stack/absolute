@@ -32,7 +32,7 @@ export default function Herd() {
         <Figure value={data.open} label="яловых после отёла" />
         <Figure value={data.awaiting_check} label="ждут УЗИ" />
         <Figure value={data.milk_withdrawal} label="молоко в стоп-листе" tone={data.milk_withdrawal ? "stop" : undefined} to="/stoplist" />
-        <Figure value={data.positive_tests} label="с положительной пробой" tone={data.positive_tests ? "stop" : undefined} to="/animals?flag=positive" />
+        <Figure value={data.positive_tests} label="лейкоз: РИД+ без подтверждения" tone={data.positive_tests ? "stop" : undefined} to="/animals?flag=positive" />
         <Figure value={data.incomplete_history} label="с неполной историей" tone="warn" />
       </div>
 

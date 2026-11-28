@@ -17,7 +17,8 @@ const LISTS: { key: string; title: string; who: string[]; hint: string }[] = [
   { key: "preg_check", title: "УЗИ на стельность", who: ["zootech", "vet", "manager"], hint: "30–40 дней после осеменения" },
   { key: "dry_off", title: "Запуск в сухостой", who: ["zootech", "operator", "manager"], hint: "за 60 дней до отёла" },
   { key: "service", title: "Готовы к осеменению", who: ["zootech", "manager"], hint: "50+ дней после отёла, не стельные" },
-  { key: "vet", title: "Пропущены в ветмероприятиях", who: ["vet", "manager", "zootech"], hint: "не попали в плановую кампанию" },
+  { key: "vet", title: "Ветмероприятия: пропуски и повторы", who: ["vet", "manager", "zootech"], hint: "пропущенные кампании, повторное исследование на лейкоз" },
+  { key: "identify", title: "Пробирковать и внести в ИСЖ", who: ["zootech", "vet", "operator", "manager"], hint: "срок: 7 дней + 14 рабочих дней от рождения" },
 ];
 
 export default function Today() {

@@ -14,6 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .. import models as m
+from ..domain import regulations as reg
 from ..domain import rules as r
 from ..etl.normalize import GROUPS
 from .common import as_of, bull_names, group_name
@@ -55,9 +56,16 @@ def load_active(s: Session) -> dict[int, Cow]:
                                        .where(m.VetAction.animal_id.in_(active))
                                        .group_by(m.VetAction.animal_id, m.VetAction.action)):
         herd[aid].vet_last[action] = LastAction(last)
-    for aid, d in s.execute(select(m.VetAction.animal_id, func.min(m.VetAction.date)).where(
-            m.VetAction.animal_id.in_(active), m.VetAction.result == "positive").group_by(m.VetAction.animal_id)):
-        herd[aid].positives.append(LastAction(d, "positive"))
+    leuk: dict[int, list] = defaultdict(list)
+    ever_pos = select(m.VetAction.animal_id).where(m.VetAction.result == "positive")
+    for aid, d, res in s.execute(select(m.VetAction.animal_id, m.VetAction.date, m.VetAction.result).where(
+            m.VetAction.animal_id.in_(active), m.VetAction.action == reg.LEUKOSIS_ACTION,
+            m.VetAction.animal_id.in_(ever_pos))):
+        leuk[aid].append((d, res))
+    for aid, t in leuk.items():
+        st = reg.leukosis_status(t)
+        if st.state == "open":  # only unresolved positives count; a later negative closes the case
+            herd[aid].positives.append(LastAction(st.positive_date, "positive"))
     today = as_of(s)
     for row in s.execute(select(m.Treatment.animal_id, m.Treatment.milk_release_date).where(
             m.Treatment.animal_id.in_(active), m.Treatment.milk_release_date > today)):
@@ -182,7 +190,8 @@ def tasks(s: Session, horizon_days: int = 7) -> dict:
     end = today + timedelta(days=horizon_days)
     herd = load_active(s)
     bulls = bull_names(s)
-    lists: dict[str, list] = {k: [] for k in ("preg_check", "dry_off", "calving", "service", "vet", "withdrawal")}
+    lists: dict[str, list] = {k: [] for k in ("preg_check", "dry_off", "calving", "service", "vet", "withdrawal",
+                                              "identify")}
     campaigns: Counter = Counter()
 
     def who(a: m.Animal) -> dict:
@@ -216,6 +225,12 @@ def tasks(s: Session, horizon_days: int = 7) -> dict:
             elif st == "heifer" and a.birth_date and a.group_code == "heifers_breeding":
                 lists["service"].append({**who(a), "date": a.birth_date + timedelta(days=r.FIRST_SERVICE_AGE_DAYS),
                                          "late": False, "detail": "тёлка случного возраста"})
+        if not a.inzh and a.birth_date:
+            deadline = reg.calf_id_deadline(a.birth_date)
+            if deadline <= end:
+                lists["identify"].append({**who(a), "date": deadline, "late": deadline < today,
+                                          "detail": f"родился {a.birth_date:%d.%m.%Y}, нет бирки (ИНЖ) — "
+                                                    f"идентифицировать в ИСЖ"})
         for rule in r.VET_SCHEDULE:
             last = c.vet_last.get(rule.action)
             due, state = r.vet_status(rule, last.date if last else None, a.birth_date, today)
@@ -225,6 +240,12 @@ def tasks(s: Session, horizon_days: int = 7) -> dict:
                                                + (f", последний раз {last.date:%d.%m.%Y}" if last else ", ни разу")})
             elif state == "due":
                 campaigns[(rule.short, due)] += 1
+        if c.positives:
+            p = c.positives[0].date
+            due = p + timedelta(days=reg.RETEST_DAYS)
+            lists["vet"].append({**who(a), "date": due, "late": due < today,
+                                 "detail": f"Лейкоз: положительный РИД {p:%d.%m.%Y} без подтверждения — "
+                                           f"уточнить ИФА (п. 1199) или повторить (п. 1200)"})
     lists["withdrawal"] = withdrawal_list(s)["items"]
     for k, v in lists.items():
         if k != "withdrawal":
@@ -262,7 +283,7 @@ def search(s: Session, q: str | None, group: str | None, status: str | None, sex
         stmt = stmt.where(m.Animal.id.in_(select(m.DataIssue.animal_id).where(
             m.DataIssue.status == "open", m.DataIssue.severity != "info")))
     elif flag == "positive":
-        stmt = stmt.where(m.Animal.id.in_(select(m.VetAction.animal_id).where(m.VetAction.result == "positive")))
+        stmt = stmt.where(m.Animal.id.in_([aid for aid, c in load_active(s).items() if c.positives]))
     elif flag == "withdrawal":
         stmt = stmt.where(m.Animal.id.in_(select(m.Treatment.animal_id).where(
             m.Treatment.milk_release_date > as_of(s))))

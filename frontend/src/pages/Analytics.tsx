@@ -8,7 +8,7 @@ type A = {
   inbreeding: { count: number; share: number; father: number; grandfather: number; by_year: Record<string, number>; by_technician: Record<string, number>; recent: { id: number; inv_no: number; name: string | null; date: string; bull: string; relation: string; technician: string; result: string | null; status: string }[] };
   subclinical_mastitis: { count: number; threshold: number; untreated_high_all_time: number; high_all_time: number; items: { id: number; inv_no: number; name: string | null; group: string; date: string; scc: number; milk: number; dim: number; in_a_row: number }[] };
   culling: { involuntary: number; by_cause: { cause: string; count: number; share: number }[]; by_reason: { reason: string; count: number }[] };
-  leukosis: { positive_animals: number; still_in_herd: number; in_milking: number; items: { id: number; inv_no: number; name: string | null; positive_since: string; status: string; active: boolean; group: string | null }[] };
+  leukosis: { positive_animals: number; open_in_herd: number; open_overdue: number; in_milking: number; cleared: number; late_retest: number; culled: number; refs: string[]; items: { id: number; inv_no: number; name: string | null; positive_since: string; last_test: string; retest_due: string | null; retested_after_days: number | null; state: string; status: string; active: boolean; group: string | null }[] };
 };
 
 const pct = (v: number | null | undefined) => (v == null ? "—" : `${v.toLocaleString("ru-RU")}%`);
@@ -56,7 +56,7 @@ export default function Analytics() {
       <div className="figures">
         <Figure value={ib.count} label={`близкородственных осеменений (${pct(ib.share)})`} tone="warn" />
         <Figure value={sm.count} label="коров со скрытым маститом без лечения" tone={sm.count ? "stop" : undefined} />
-        <Figure value={lk.still_in_herd} label="коров с лейкозом в стаде" tone={lk.still_in_herd ? "stop" : undefined} />
+        <Figure value={lk.open_in_herd} label="положительных на лейкоз без подтверждения" tone={lk.open_in_herd ? "stop" : undefined} />
         <Figure value={pct(c.overall)} label="оплодотворяемость от осеменения" />
       </div>
 
@@ -110,13 +110,18 @@ export default function Analytics() {
         </section>
 
         <section className="panel">
-          <header><h2>Лейкоз: положительные в стаде</h2><span className="faint">{lk.in_milking} в дойке</span></header>
-          <div className="panel-pad" style={{ paddingBottom: 8 }}>
-            <p className="muted">Из {lk.positive_animals} животных с положительной пробой выбыли {lk.positive_animals - lk.still_in_herd}. Остальные продолжают доиться и контактировать со стадом.</p>
+          <header><h2>Лейкоз и Ветеринарные правила РК</h2><span className="faint">{lk.in_milking} в дойке</span></header>
+          <div className="panel-pad stack" style={{ paddingBottom: 8, gap: 8 }}>
+            <p className="muted">
+              Положительный РИД был у {lk.positive_animals} животных. У {lk.open_in_herd} в стаде он ничем не закрыт: нет ни подтверждения ИФА,
+              ни повторного исследования, хотя срок по правилам прошёл ({lk.open_overdue}). Ещё у {lk.late_retest} повторное
+              исследование сделали через год, а не через 6 месяцев.
+            </p>
+            <p className="faint">{lk.refs.join("; ")}: положительный РИД уточняют ИФА и гематологией; подтверждённых — изоляция и санубой не позднее 15 дней; при отрицательной гематологии — повтор через 6 месяцев.</p>
           </div>
           <table><tbody>
-            {lk.items.filter((x) => x.active).slice(0, 12).map((x) => (
-              <tr key={x.id}><td><AnimalLink a={x} /></td><td>{x.group}</td><td className="r">с {fmtDate(x.positive_since)}</td></tr>
+            {lk.items.filter((x) => x.active && x.state === "open").map((x) => (
+              <tr key={x.id}><td><AnimalLink a={x} /><div className="faint">{x.group}</div></td><td>РИД+ {fmtDate(x.positive_since)}</td><td className="r"><span className="pill stop">повтор до {fmtDate(x.retest_due)}</span></td></tr>
             ))}
           </tbody></table>
         </section>

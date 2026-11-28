@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models as m
+from ..domain import regulations as reg
 from ..domain import rules as r
 from ..etl.normalize import GROUP_BY_CODE
 from .common import as_of, bull_names, group_name
@@ -156,11 +157,17 @@ def build_passport(s: Session, animal_id: int) -> dict | None:
         flags.append({"level": "critical", "code": "milk_withdrawal",
                       "text": f"Молоко НЕ сдавать в общий танк до {until:%d.%m.%Y} "
                               f"({active_wd[-1].drug}, ожидание {active_wd[-1].milk_withdrawal_days} дн.)"})
-    positives = [v for v in vet if v.result == "positive"]
-    for v in positives:
-        flags.append({"level": "critical", "code": "positive_test",
-                      "text": f"{v.action}: ПОЛОЖИТЕЛЬНО ({v.date:%d.%m.%Y}). Продажа и перемещение — только по "
-                              f"решению ветслужбы."})
+    leuk_tests = [(v.date, v.result) for v in vet if v.action == reg.LEUKOSIS_ACTION]
+    leuk = reg.leukosis_status(leuk_tests)
+    lf = leuk.flag(today) if a.status == "active" or leuk.state == "open" else None
+    if lf:
+        flags.append(lf)
+    if a.status == "active" and not a.inzh and a.birth_date:
+        deadline = reg.calf_id_deadline(a.birth_date)
+        flags.append({"level": "critical" if deadline < today else "warning", "code": "no_inzh",
+                      "text": f"Нет ИНЖ (бирки): животное не учтено в ИСЖ, ветмероприятия по нему не отражаются. "
+                              f"Срок идентификации — до {deadline:%d.%m.%Y} ({reg.CALF_ID.ref}).",
+                      "refs": [reg.CALF_ID.ref]})
     overdue = [x for x in schedule if x["state"] == "overdue"]
     if overdue:
         flags.append({"level": "warning", "code": "vet_overdue",
@@ -236,6 +243,7 @@ def build_passport(s: Session, animal_id: int) -> dict | None:
         "disposal": [{"date": d.date, "kind": d.kind, "reason": d.reason, "weight": d.live_weight_kg,
                       "act_no": d.act_no, "source": _src(d)} for d in disp],
         "flags": flags,
+        "sale_check": reg.sale_readiness(leuk_tests, today) if a.status == "active" else None,
         "completeness": {"score": round(100 * done / len(checks)) if checks else 100, "checks": checks},
         "timeline": tl,
         "issues": [{"id": i.id, "code": i.code, "severity": i.severity, "message": i.message, "status": i.status,

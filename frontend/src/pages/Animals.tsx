@@ -42,7 +42,7 @@ export default function Animals() {
           <option value="">Все группы</option>{meta?.groups.map((g) => <option key={g.code} value={g.code}>{g.name}</option>)}
         </select>
         <select className="input" value={flag} onChange={(e) => set({ flag: e.target.value, page: "" })} aria-label="Отметки">
-          <option value="">Без отбора</option><option value="withdrawal">Молоко в стоп-листе</option><option value="positive">Положительная проба</option><option value="issues">Есть вопросы к данным</option>
+          <option value="">Без отбора</option><option value="withdrawal">Молоко в стоп-листе</option><option value="positive">Лейкоз: РИД+ без подтверждения</option><option value="issues">Есть вопросы к данным</option>
         </select>
         {data && <span className="faint">Найдено: {data.total}</span>}
       </div>

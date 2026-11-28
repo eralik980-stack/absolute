@@ -297,3 +297,26 @@ def search(s: Session, q: str | None, group: str | None, status: str | None, sex
         "status_label": r.STATUS_LABELS.get(a.status, a.status), "sire": bulls.get(a.sire_code),
         "exit_date": a.exit_date,
     } for a in rows]}
+
+
+def campaign_list(s: Session, action: str) -> dict:
+    """Animals that should be in the current (or a missed) campaign for ``action``:
+    the vet's sheet for the day, grouped as the herd is housed."""
+    rule = r.VET_RULE_BY_ACTION.get(action)
+    if rule is None:
+        raise ValueError(action)
+    today = as_of(s)
+    items = []
+    for c in load_active(s).values():
+        a = c.a
+        if not a.inzh:  # no ear tag: the act cannot be filed, it is in the identification list
+            continue
+        last = c.vet_last.get(action)
+        due, state = r.vet_status(rule, last.date if last else None, a.birth_date, today)
+        if state in ("due", "overdue"):
+            items.append({"id": a.id, "inv_no": a.inv_no, "inzh": a.inzh, "name": a.name,
+                          "group": group_name(a.group_code), "group_code": a.group_code,
+                          "last": last.date if last else None, "state": state, "campaign": due})
+    order = {g.code: g.order for g in GROUPS}
+    items.sort(key=lambda x: (order.get(x["group_code"], 99), x["inv_no"] or 0))
+    return {"action": action, "kind": rule.kind, "as_of": today, "count": len(items), "items": items}

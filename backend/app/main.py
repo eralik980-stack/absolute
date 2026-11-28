@@ -388,6 +388,63 @@ def add_vet_action(animal_id: int, body: VetActionIn, user: User = Depends(requi
     return {"id": v.id}
 
 
+@app.get("/api/campaign")
+def campaign(action: str, s: Session = DB):
+    try:
+        return herd_svc.campaign_list(s, action)
+    except ValueError:
+        raise HTTPException(404, "Неизвестное мероприятие") from None
+
+
+class CampaignItem(BaseModel):
+    animal_id: int
+    result: str | None = Field(None, pattern="^(negative|positive)$")
+
+
+class CampaignIn(BaseModel):
+    date: date
+    action: str
+    method: str | None = None
+    batch: str | None = Field(None, max_length=20)
+    items: list[CampaignItem] = Field(min_length=1, max_length=5000)
+
+
+@app.post("/api/campaign")
+def record_campaign(body: CampaignIn, user: User = Depends(require("vet_action")), s: Session = DB):
+    """One act for a whole group: every listed animal gets the record in one transaction."""
+    _not_future(body.date)
+    if body.action not in r.VET_RULE_BY_ACTION:
+        raise HTTPException(422, "Неизвестное мероприятие")
+    kind = r.VET_RULE_BY_ACTION[body.action].kind
+    ids = [i.animal_id for i in body.items]
+    if len(set(ids)) != len(ids):
+        raise HTTPException(422, "Животное указано дважды")
+    animals = {a.id: a for a in s.scalars(select(m.Animal).where(m.Animal.id.in_(ids)))}
+    bad = [i for i in ids if i not in animals or animals[i].status != "active"]
+    if bad:
+        raise HTTPException(422, f"Не в стаде или не найдены: {len(bad)} животных")
+    already = set(s.scalars(select(m.VetAction.animal_id).where(
+        m.VetAction.animal_id.in_(ids), m.VetAction.action == body.action, m.VetAction.date == body.date)))
+    rows, positives = [], []
+    for it in body.items:
+        if it.animal_id in already:
+            continue
+        a = animals[it.animal_id]
+        res = (it.result or "negative") if kind == "test" else None
+        if res == "positive":
+            positives.append(a.inv_no)
+        rows.append(m.VetAction(animal_id=a.id, inzh_ref=a.inzh, date=body.date, kind=kind, action=body.action,
+                                method=body.method, batch=body.batch, result=res, match_method="entry",
+                                created_by=user.name))
+    s.add_all(rows)
+    audit(s, user, "ветмероприятие (группа)",
+          f"{body.action}, {len(rows)} голов" + (f", серия {body.batch}" if body.batch else "")
+          + (f"; ПОЛОЖИТЕЛЬНО: инв. {', '.join(map(str, positives))}" if positives else ""))
+    s.commit()
+    return {"saved": len(rows), "skipped_already_recorded": len(already), "positive": positives,
+            "message": f"Внесено {len(rows)} записей" + (f", пропущено {len(already)} уже внесённых" if already else "")}
+
+
 class MilkTestIn(BaseModel):
     date: date
     milk_kg: float = Field(gt=0, le=70)

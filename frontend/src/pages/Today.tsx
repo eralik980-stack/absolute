@@ -12,6 +12,8 @@ type Tasks = {
   campaigns: { action: string; month: string; heads: number }[];
 };
 
+const ACTION_FULL: Record<string, string> = { "Лейкоз": "Исследование на лейкоз", "Туберкулёз": "Туберкулинизация", "Бруцеллёз": "Исследование на бруцеллёз", "Ящур": "Вакцинация против ящура", "Сибирская язва": "Вакцинация против сибирской язвы", "ИРТ, ВД, ПГ-3": "Вакцинация против ИРТ, ВД, ПГ-3" };
+
 const LISTS: { key: string; title: string; who: string[]; hint: string }[] = [
   { key: "calving", title: "Ожидаемые отёлы", who: ["zootech", "operator", "manager"], hint: "по дате стельного осеменения + 280 дней" },
   { key: "preg_check", title: "УЗИ на стельность", who: ["zootech", "vet", "manager"], hint: "30–40 дней после осеменения" },
@@ -72,6 +74,7 @@ export default function Today() {
                 <tr key={c.action + c.month}>
                   <td>{c.action}</td>
                   <td>{c.month}</td>
+                  <td><Link className="btn sm" to={`/campaign?action=${encodeURIComponent(ACTION_FULL[c.action] ?? c.action)}`}>Список</Link></td>
                   <td className="r"><b>{heads(c.heads)}</b> {c.heads % 10 === 1 && c.heads % 100 !== 11 ? "подлежит" : "подлежат"}</td>
                 </tr>
               ))}

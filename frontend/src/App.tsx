@@ -11,6 +11,7 @@ import Certificate from "./pages/Certificate";
 import StopList from "./pages/StopList";
 import DataQuality from "./pages/DataQuality";
 import Analytics from "./pages/Analytics";
+import Campaign from "./pages/Campaign";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(storedUser());
@@ -66,6 +67,7 @@ export default function App() {
               <Route path="/stoplist" element={<StopList />} />
               <Route path="/data" element={<DataQuality />} />
               <Route path="/analytics" element={<Analytics />} />
+              <Route path="/campaign" element={<Campaign />} />
               <Route path="*" element={<div className="empty">Такой страницы нет. <a href="/">На главную</a></div>} />
             </Routes>
           </main>

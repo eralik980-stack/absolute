@@ -96,3 +96,18 @@ def test_reimport_refused_when_app_has_entries(client):
     with open(DATA, "rb") as f:
         r = client.post("/api/import", files={"file": ("farm.xlsx", f)}, headers={"X-User": "manager"})
     assert r.status_code == 409
+
+
+def test_campaign_batch_entry(client):
+    lst = client.get("/api/campaign", params={"action": "Исследование на лейкоз"}).json()
+    assert lst["count"] > 0 and all(x["inzh"] for x in lst["items"])
+    items = [{"animal_id": x["id"]} for x in lst["items"][:5]]
+    items[0]["result"] = "positive"
+    body = {"date": "2026-10-31", "action": "Исследование на лейкоз", "batch": "12-26", "items": items}
+    assert client.post("/api/campaign", json=body, headers=ZOO).status_code == 403
+    r = client.post("/api/campaign", json=body, headers=VET).json()
+    assert r["saved"] == 5 and len(r["positive"]) == 1
+    again = client.post("/api/campaign", json=body, headers=VET).json()
+    assert again["saved"] == 0 and again["skipped_already_recorded"] == 5
+    left = client.get("/api/campaign", params={"action": "Исследование на лейкоз"}).json()["count"]
+    assert left == lst["count"] - 5

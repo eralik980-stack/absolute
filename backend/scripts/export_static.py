@@ -97,19 +97,30 @@ def main(out: Path) -> None:
         if chunk:
             (out / f"b{start // CHUNK}.json").write_text(json.dumps(chunk, ensure_ascii=False, separators=(",", ":")), "utf-8")
 
-    # some static hosts do not serve .glb: ship the model as glTF JSON with the buffer embedded
+    # The demo host serves neither .glb files nor data: URLs to fetch(). Ship the same GLB inside JSON
+    # (base64), with its textures as plain image files beside it, so the browser fetches only own files.
     glb = out.parent / "models" / "cow.glb"
     if glb.exists():
         b = glb.read_bytes()
         n = struct.unpack("<I", b[12:16])[0]
         gltf = json.loads(b[20:20 + n])
         size = struct.unpack("<I", b[20 + n:24 + n])[0]
-        gltf["buffers"][0]["uri"] = "data:application/octet-stream;base64," + base64.b64encode(b[28 + n:28 + n + size]).decode()
-        (glb.parent / "cow.gltf.json").write_text(json.dumps(gltf, separators=(",", ":")), "utf-8")
+        binary = b[28 + n:28 + n + size]
+        for i, img in enumerate(gltf.get("images", [])):
+            if "bufferView" in img:
+                view = gltf["bufferViews"][img.pop("bufferView")]
+                start = view.get("byteOffset", 0)
+                ext = "png" if img.get("mimeType") == "image/png" else "jpg"
+                (glb.parent / f"cow-tex-{i}.{ext}").write_bytes(binary[start:start + view["byteLength"]])
+                img["uri"] = f"cow-tex-{i}.{ext}"
+        js = json.dumps(gltf, separators=(",", ":")).encode()
+        js += b" " * (-len(js) % 4)
+        packed = (struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(binary))
+                  + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binary), 0x004E4942) + binary)
+        (glb.parent / "cow.model.json").write_text(json.dumps({"glb": base64.b64encode(packed).decode()}), "utf-8")
         glb.unlink()
-        for extra in ("README.md",):
-            for d in ("models", "media"):
-                (out.parent / d / extra).unlink(missing_ok=True)
+    for d in ("models", "media"):
+        (out.parent / d / "README.md").unlink(missing_ok=True)
 
     (out / "manifest.json").write_text(json.dumps({"chunk": CHUNK, "urls": manifest}, ensure_ascii=False), "utf-8")
     print(f"{len(manifest)} responses, {len(animals)} animals → {out}")

@@ -11,9 +11,9 @@ type Props = {
 };
 
 // the serverless demo ships the same model as glTF JSON (see backend/scripts/export_static.py)
-const MODEL = `${import.meta.env.BASE_URL}models/${import.meta.env.VITE_STATIC === "1" ? "cow.gltf.json" : "cow.glb"}`;
+const MODEL = `${import.meta.env.BASE_URL}models/${import.meta.env.VITE_STATIC === "1" ? "cow.model.json" : "cow.glb"}`;
 const CONFIG = `${import.meta.env.BASE_URL}models/cow.json`;
-const POSTER = `${import.meta.env.BASE_URL}models/cow-poster.webp`;
+const POSTER = `${import.meta.env.BASE_URL}models/cow-poster.jpg`;
 
 /** Left half of the passport: the animal in a dark room under one light, with the ear tag you can zoom to. */
 export default function CowStage({ inv, inzh, latest }: Props) {
@@ -22,6 +22,7 @@ export default function CowStage({ inv, inzh, latest }: Props) {
   const [state, setState] = useState<StageState>("loading");
   const [focused, setFocused] = useState(false);
   const [calib, setCalib] = useState<number[] | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const calibrate = new URLSearchParams(location.search).has("calib") || location.hash.includes("calib");
 
@@ -53,18 +54,22 @@ export default function CowStage({ inv, inzh, latest }: Props) {
     };
     // the stage is rebuilt only when the animal changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inv, inzh]);
+  }, [inv, inzh, attempt]);
 
   return (
     <>
-      <div ref={box} className={`stage ${state === "model" || state === "tag-only" ? "ready" : ""}`} />
-      {state === "no-webgl" && (
-        <>
-          <img className="stage-poster" src={POSTER} alt="" onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
-          <p className="stage-msg">Браузер не показывает 3D. Данные паспорта справа доступны полностью.</p>
-        </>
+      {/* a still of the same scene shows at once; the live 3D fades in over it */}
+      <img className={`stage-poster ${state === "model" ? "gone" : ""}`} src={POSTER} alt="" aria-hidden
+        onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
+      <div ref={box} className={`stage ${state === "model" ? "ready" : ""}`} />
+      {state === "loading" && <div className="stage-load" role="status"><span />Загружаем 3D-модель</div>}
+      {state === "error" && (
+        <div className="stage-msg">
+          3D-модель не загрузилась — проверьте соединение.{" "}
+          <button className="btn sm" onClick={() => setAttempt((x) => x + 1)}>Повторить</button>
+        </div>
       )}
-      {state === "loading" && <p className="stage-msg">Загружаем модель…</p>}
+      {state === "no-webgl" && <p className="stage-msg">Браузер не показывает 3D. Данные паспорта справа доступны полностью.</p>}
       {calibrate && <div className="calib">{calib ? `tag: [${calib.join(", ")}] — сохранено, вставьте в cow.json` : "Разметка: кликните по уху с биркой"}</div>}
 
       {focused && (
@@ -94,9 +99,8 @@ export default function CowStage({ inv, inzh, latest }: Props) {
       <div className="stage-ui">
         <p className="stage-note">
           {state === "model" && "Иллюстрация: одна 3D-модель для всех животных. Номера на бирке — этого животного."}
-          {state === "tag-only" && "Ушная бирка с номерами этого животного. Перетащите, чтобы повернуть."}
         </p>
-        {(state === "model" || state === "tag-only") && (
+        {state === "model" && (
           <div className="stage-ctl">
             {focused ? (
               <button className="btn sm" onClick={() => stage.current?.reset()}>Общий вид</button>

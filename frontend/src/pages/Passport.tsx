@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fmtDate, NONE } from "../api";
 import CowStage from "../components/CowStage";
-import { AnimalLink, ErrorBox, Loading, Tag, useApi } from "../components/ui";
+import { AnimalLink, ErrorBox, Loading, Remark, Tag, useApi } from "../components/ui";
 import { EntryActions } from "../components/EntryForms";
 import MilkChart from "../components/MilkChart";
 import { AuditLog } from "./DataQuality";
@@ -73,7 +73,7 @@ export default function Passport() {
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
           К поиску
         </Link>
-        <h1 className="pp-name">{a.name ?? `Инв. ${a.inv_no ?? "без номера"}`}</h1>
+        <h1 className="pp-name">{a.name ?? "Без клички"}{a.inv_no != null && <span className="pp-no"> · № {a.inv_no}</span>}</h1>
         <div className="pp-ids">
           <Tag inv={a.inv_no} size="sm" gone={!active} />
           <span className="faint">инв. № {a.inv_no ?? NONE}</span>
@@ -101,9 +101,9 @@ export default function Passport() {
         {p.flags.length > 0 && (
           <div className="stack pp-section" style={{ gap: 8 }}>
             {p.flags.map((f, i) => (
-              <div key={i} className={`flag ${f.level}`} role={f.level === "critical" ? "alert" : undefined}>
-                <div>{f.text}{f.refs && <div className="faint" style={{ fontWeight: 400, marginTop: 2 }}>{f.refs.join("; ")}</div>}</div>
-              </div>
+              <Remark key={i} level={f.level}>
+                {f.text}{f.refs && <div className="faint" style={{ fontWeight: 400, marginTop: 2 }}>{f.refs.join("; ")}</div>}
+              </Remark>
             ))}
           </div>
         )}
@@ -118,7 +118,7 @@ export default function Passport() {
               <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>
             ))}
           </div>
-          <div role="tabpanel">
+          <div role="tabpanel" key={tab} className="fade-in">
             {tab === "История" && <Timeline p={p} />}
             {tab === "Родословная" && <Pedigree p={p} />}
             {tab === "Воспроизводство" && <Repro p={p} />}
@@ -305,7 +305,7 @@ function Repro({ p }: { p: PassportData }) {
 }
 
 function Milk({ p }: { p: PassportData }) {
-  if (p.milk.length === 0) return <div className="panel empty">Контрольных доек нет</div>;
+  if (p.milk.length === 0) return <div className="panel empty">Нет данных по удоям</div>;
   return (
     <div className="stack">
       <div className="panel panel-pad"><MilkChart points={p.milk} /></div>

@@ -116,8 +116,8 @@ export function Mark({ size = 26 }: { size?: number }) {
   // the ear tag itself: the product's one recognisable object
   return (
     <svg width={size} height={(size * 86) / 68} viewBox="0 0 68 86" aria-hidden>
-      <path d={TAG_PATH} fill="#ecc33e" fillRule="evenodd" />
-      <text x="34" y="66" textAnchor="middle" fontFamily="Martian Mono Variable, ui-monospace, monospace" fontWeight="700" fontSize="22" fill="#15120a">ID</text>
+      <path d={TAG_PATH} fill="#a9c89d" fillRule="evenodd" />
+      <text x="34" y="66" textAnchor="middle" fontFamily="Golos Text, system-ui, sans-serif" fontWeight="600" fontSize="23" fill="#13200f">ID</text>
     </svg>
   );
 }
@@ -128,5 +128,20 @@ export function Logo({ to = "/" }: { to?: string }) {
       <Mark />
       <span>BoviID<small>паспорт стада</small></span>
     </Link>
+  );
+}
+
+// ---------- remark about the data: neutral panel, icon carries the level ----------
+export function Remark({ level, children }: { level: string; children: ReactNode }) {
+  const d = level === "critical"
+    ? "M12 3l9.5 16.5h-19L12 3zm0 6v5m0 3v.01"
+    : level === "warning"
+      ? "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5v5m0 3v.01"
+      : "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 8v5m0-8v.01";
+  return (
+    <div className={`flag ${level}`} role={level === "critical" ? "alert" : undefined}>
+      <svg className="fi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+      <div>{children}</div>
+    </div>
   );
 }

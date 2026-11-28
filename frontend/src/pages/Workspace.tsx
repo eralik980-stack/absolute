@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, fmtDate, heads, plural } from "../api";
+import { api, fmtDate, plural } from "../api";
 import { Tag, useApi, useSession } from "../components/ui";
 import { VoiceButton } from "../components/VoiceEntry";
 
 type Hit = { id: number; inv_no: number | null; inzh: string | null; name: string | null; sex: string | null; group: string | null; status: string; status_label: string; exit_date: string | null; birth_date: string | null };
-type Herd = { as_of: string; active: number; pregnant: number; groups: { code: string | null; name: string; category: string; total: number }[] };
-
-// barns on the conditional scheme: a reading aid, not the farm's real floor plan
-const BARNS: { title: string; cats: string[] }[] = [
-  { title: "Телятник", cats: ["calves"] },
-  { title: "Молодняк", cats: ["heifers", "in_calf"] },
-  { title: "Дойный корпус", cats: ["milking"] },
-  { title: "Сухостой, родильное, госпиталь", cats: ["dry", "maternity", "hospital"] },
-];
+type Herd = { as_of: string; active: number; pregnant: number; awaiting_check: number; groups: { code: string | null; name: string; category: string; total: number }[] };
 
 function greeting() {
   const h = new Date().getHours();
@@ -143,48 +135,43 @@ export default function Workspace() {
         )}
       </section>
 
-      <nav className="quick" aria-label="Быстрый доступ">
-        <QuickLink to="/plan" title="План дня" sub={taskTotal === null ? "…" : <><em>{taskTotal}</em> {plural(taskTotal, "задача", "задачи", "задач")} на неделю</>} />
-        <QuickLink to="/herd" title="Стадо" sub={herd.data ? <><em>{heads(herd.data.active)}</em>, стельных {herd.data.pregnant}</> : "…"} />
-        <QuickLink to="/stoplist" title="Стоп-лист" sub={stop.data ? (stop.data.count ? <><em className="stop">{stop.data.count}</em> — молоко не сдавать</> : "молоко можно сдавать") : "…"} />
-        <QuickLink to="/data" title="Данные" sub={openIssues === null ? "…" : <><em>{openIssues}</em> {plural(openIssues, "вопрос", "вопроса", "вопросов")} к записям</>} />
-      </nav>
-
       {herd.data && (
-        <section className="scheme" aria-label="Условная схема комплекса">
-          <div className="scheme-head">
-            <h2>Где сейчас стадо</h2>
-            <span className="faint">Условная схема по группам, не план помещений · на {fmtDate(herd.data.as_of)}</span>
+        <section className="ov" aria-labelledby="ov-title">
+          <div className="ov-head">
+            <h2 id="ov-title">Обзор стада</h2>
+            <span className="faint">по данным на {fmtDate(herd.data.as_of)}</span>
           </div>
-          <div className="barns">
-            {BARNS.map((b) => {
-              const gs = herd.data!.groups.filter((g) => b.cats.includes(g.category) && g.code);
-              if (!gs.length) return null;
-              return (
-                <div className="barn" key={b.title}>
-                  <h3>{b.title}</h3>
-                  {gs.map((g) => (
-                    <Link key={g.code} className="pen" to={`/animals?group=${g.code}`}>
-                      <span className="fill" style={{ width: `${(g.total / max) * 100}%` }} />
-                      <b>{g.name}</b>
-                      <span>{g.total}</span>
-                    </Link>
-                  ))}
-                </div>
-              );
-            })}
+          <div className="ov-figs">
+            <Link className="ov-fig" to="/animals">
+              <b>{herd.data.active.toLocaleString("ru-RU")}</b>
+              <span>{plural(herd.data.active, "голова", "головы", "голов")} в стаде</span>
+            </Link>
+            <Link className="ov-fig" to="/plan">
+              <b>{herd.data.awaiting_check.toLocaleString("ru-RU")}</b>
+              <span>ждут УЗИ на стельность</span>
+            </Link>
+            <Link className={`ov-fig ${stop.data?.count ? "stop" : ""}`} to="/stoplist">
+              <b>{stop.data ? stop.data.count : "…"}</b>
+              <span>{stop.data && stop.data.count === 0 ? "молоко можно сдавать" : "в стоп-листе по молоку"}</span>
+            </Link>
+          </div>
+          <div className="ov-bars" role="list" aria-label="Головы по группам">
+            {herd.data.groups.filter((g) => g.code).map((g) => (
+              <Link key={g.code} role="listitem" className="gbar" to={`/animals?group=${g.code}`}
+                aria-label={`${g.name}: ${g.total}. Открыть реестр группы`}>
+                <span className="nm">{g.name}</span>
+                <span className="track"><i style={{ width: `${(g.total / max) * 100}%` }} /></span>
+                <span className="n">{g.total}</span>
+              </Link>
+            ))}
+          </div>
+          <div className="ov-links">
+            <Link className="btn sm ghost" to="/plan">План дня{taskTotal !== null ? ` · ${taskTotal}` : ""}</Link>
+            <Link className="btn sm ghost" to="/data">Вопросы к данным{openIssues !== null ? ` · ${openIssues}` : ""}</Link>
+            <Link className="btn sm ghost" to="/herd">Подробно о стаде</Link>
           </div>
         </section>
       )}
     </div>
-  );
-}
-
-function QuickLink({ to, title, sub }: { to: string; title: string; sub: React.ReactNode }) {
-  return (
-    <Link to={to}>
-      <span className="q-t">{title}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg></span>
-      <span className="q-s">{sub}</span>
-    </Link>
   );
 }

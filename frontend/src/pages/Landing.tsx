@@ -42,12 +42,12 @@ export default function Landing({ meta }: { meta: Meta | null }) {
               <svg className="big" viewBox="0 0 68 86" role="img" aria-label="Ушная бирка KZT160114935">
                 <defs>
                   <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#f3cd45" />
-                    <stop offset="1" stopColor="#dcb027" />
+                    <stop offset="0" stopColor="#bcd6b1" />
+                    <stop offset="1" stopColor="#97b88a" />
                   </linearGradient>
                 </defs>
                 <path d={TAG_PATH} fill="url(#tg)" fillRule="evenodd" />
-                <g fontFamily="Martian Mono Variable, ui-monospace, monospace" fill="#15120a" textAnchor="middle">
+                <g fontFamily="IBM Plex Mono, ui-monospace, monospace" fill="#13200f" textAnchor="middle">
                   <text x="34" y="44" fontSize="4.6" fontWeight="600">KZ</text>
                   <text x="34" y="62" fontSize="15" fontWeight="800">14935</text>
                   <text x="34" y="72" fontSize="5" fontWeight="500">KZT160114935</text>

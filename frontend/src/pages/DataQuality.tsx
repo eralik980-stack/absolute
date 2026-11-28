@@ -78,7 +78,7 @@ export default function DataQuality() {
         <div style={{ padding: 16 }} className="row">
           {sum.data.map((s) => (
             <button key={s.code} className="btn sm" aria-pressed={code === s.code} onClick={() => setCode(s.code)}
-              style={code === s.code ? { background: "var(--ink)", color: "#fff", borderColor: "var(--ink)" } : undefined}>
+              style={code === s.code ? { background: "var(--paper-3)", color: "var(--ink)", borderColor: "var(--ink-3)" } : undefined}>
               {s.label} <span className={`pill ${s.severity === "error" ? "stop" : s.severity === "warning" ? "warn" : "info"}`}>{s.open}</span>
             </button>
           ))}

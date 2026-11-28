@@ -3,7 +3,7 @@ import { fmtDate } from "../api";
 
 type P = { date: string; milk: number | null; scc: number | null; lactation: number | null; suspicious: boolean };
 
-const COLORS = ["#1f3a2e", "#35577a", "#2f7a4b", "#a5650d", "#7a3f6e", "#5b6b2f"];
+const COLORS = ["#edece8", "#93b1d3", "#86bf94", "#dcae5c", "#a7a8a3", "#7fa8a0"];
 
 /** Daily yield at each control milking, one line per lactation; red dots mark somatic cells ≥ 400k. */
 export default function MilkChart({ points }: { points: P[] }) {
@@ -25,13 +25,13 @@ export default function MilkChart({ points }: { points: P[] }) {
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Удой по контрольным дойкам">
         {Array.from({ length: yMax / 10 + 1 }, (_, i) => i * 10).map((v) => (
           <g key={v}>
-            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#e5eae6" />
-            <text x={L - 6} y={Y(v) + 4} fontSize="11" textAnchor="end" fill="#7d8c84">{v}</text>
+            <line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="var(--line)" />
+            <text x={L - 6} y={Y(v) + 4} fontSize="11" textAnchor="end" fill="var(--ink-3)">{v}</text>
           </g>
         ))}
         {years.map((y) => {
           const xx = X(`${y}-01-01`);
-          return <g key={y}><line x1={xx} x2={xx} y1={T} y2={H - B} stroke="#e5eae6" /><text x={xx} y={H - 10} fontSize="11" textAnchor="middle" fill="#7d8c84">{y}</text></g>;
+          return <g key={y}><line x1={xx} x2={xx} y1={T} y2={H - B} stroke="var(--line)" /><text x={xx} y={H - 10} fontSize="11" textAnchor="middle" fill="var(--ink-3)">{y}</text></g>;
         })}
         {[...byLact.entries()].map(([no, pts], i) => (
           <g key={no}>
@@ -39,12 +39,12 @@ export default function MilkChart({ points }: { points: P[] }) {
               points={pts.map((p) => `${X(p.date)},${Y(p.milk!)}`).join(" ")} />
             {pts.map((p) => (
               <circle key={p.date} cx={X(p.date)} cy={Y(p.milk!)} r={(p.scc ?? 0) >= 400 ? 5 : 3.2}
-                fill={(p.scc ?? 0) >= 400 ? "#b8322a" : COLORS[i % COLORS.length]} stroke="#fff" strokeWidth="1.2"
+                fill={(p.scc ?? 0) >= 400 ? "var(--stop)" : COLORS[i % COLORS.length]} stroke="var(--paper)" strokeWidth="1.2"
                 onMouseEnter={() => setHover(p)} onMouseLeave={() => setHover(null)} />
             ))}
           </g>
         ))}
-        <text x={L} y={T - 2} fontSize="11" fill="#7d8c84">кг/сут</text>
+        <text x={L} y={T - 2} fontSize="11" fill="var(--ink-3)">кг/сут</text>
       </svg>
       <figcaption className="faint" style={{ minHeight: 20 }}>
         {hover

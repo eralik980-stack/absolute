@@ -163,7 +163,7 @@ function InseminationForm({ p, onClose, onDone }: FormProps) {
         <legend className="faint" style={{ marginBottom: 6 }}>Бык — проверка на родство с коровой по родословной</legend>
         <div className="stack" style={{ gap: 6 }}>
           {check.data?.bulls.map((b) => (
-            <label key={b.code} className="check" style={{ padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 8, background: f.bull_code === b.code ? "#f3f7f4" : undefined }}>
+            <label key={b.code} className="check" style={{ padding: "6px 10px", border: "1px solid var(--line)", borderRadius: 8, background: f.bull_code === b.code ? "var(--paper-3)" : undefined }}>
               <input type="radio" name="bull" checked={f.bull_code === b.code} onChange={() => { setF({ ...f, bull_code: b.code }); setNeedConfirm(false); setErr(null); }} />
               <span style={{ flex: 1 }}>{b.name} <span className="faint">{b.code} · {b.breed}</span></span>
               {b.relation ? <span className="pill warn">{b.relation}</span> : <span className="pill ok">не родственник</span>}

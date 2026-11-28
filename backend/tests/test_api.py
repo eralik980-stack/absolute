@@ -1,6 +1,7 @@
 """API: roles, data entry rules, review queue. Runs on a private copy of the imported data."""
 
 from pathlib import Path
+from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
@@ -111,3 +112,11 @@ def test_campaign_batch_entry(client):
     assert again["saved"] == 0 and again["skipped_already_recorded"] == 5
     left = client.get("/api/campaign", params={"action": "Исследование на лейкоз"}).json()["count"]
     assert left == lst["count"] - 5
+
+
+def test_surname_is_a_label_not_a_permission(client):
+    # an operator with a surname still cannot write treatments
+    r = client.post("/api/animals/1/treatments", json={}, headers={"X-User": "operator", "X-User-Name": quote("Иванов")})
+    assert r.status_code in (403, 422)
+    me = client.get("/api/me", headers={"X-User": "vet", "X-User-Name": quote("Иванова")}).json()
+    assert me["name"] == "Иванова" and me["role"] == "vet"

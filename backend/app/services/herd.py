@@ -259,6 +259,7 @@ def tasks(s: Session, horizon_days: int = 7) -> dict:
 def search(s: Session, q: str | None, group: str | None, status: str | None, sex: str | None,
            flag: str | None, offset: int, limit: int) -> dict:
     stmt = select(m.Animal)
+    exact = []  # an exact number or ИНЖ goes to the top: a collar number is shared over time
     if q:
         q = q.strip()
         digits = "".join(ch for ch in q if ch.isdigit())
@@ -267,10 +268,12 @@ def search(s: Session, q: str | None, group: str | None, status: str | None, sex
             conds.append(m.Animal.inzh.like(f"%{digits}%"))
             if len(digits) <= 5:
                 conds.append(m.Animal.inv_no == int(digits))
+                exact.append(m.Animal.inv_no != int(digits))
                 sub = select(m.InvTenure.animal_id).where(m.InvTenure.inv_no == int(digits))
                 conds.append(m.Animal.id.in_(sub))
         from sqlalchemy import or_
         stmt = stmt.where(or_(*conds))
+        exact.append(m.Animal.inzh != q.upper())
     if group:
         stmt = stmt.where(m.Animal.group_code == group)
     if status == "active":
@@ -288,7 +291,7 @@ def search(s: Session, q: str | None, group: str | None, status: str | None, sex
         stmt = stmt.where(m.Animal.id.in_(select(m.Treatment.animal_id).where(
             m.Treatment.milk_release_date > as_of(s))))
     total = s.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = s.scalars(stmt.order_by(m.Animal.status != "active", m.Animal.inv_no, m.Animal.id)
+    rows = s.scalars(stmt.order_by(*exact, m.Animal.status != "active", m.Animal.inv_no, m.Animal.id)
                      .offset(offset).limit(limit)).all()
     bulls = bull_names(s)
     return {"total": total, "items": [{

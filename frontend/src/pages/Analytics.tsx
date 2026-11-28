@@ -24,7 +24,7 @@ function Bars({ rows, overall, label }: { rows: Rate[]; overall?: number; label:
             <td style={{ width: "34%" }}>{label(r)}{r.breed && r.breed !== "Голштинская" && <div className="faint">{r.breed}</div>}</td>
             <td>
               <div className="bar" style={{ height: 12, background: "transparent" }}>
-                <span style={{ width: `${((r.rate ?? 0) / max) * 100}%`, background: overall && (r.rate ?? 0) < overall - 3 ? "var(--warn)" : "var(--ink)" }} />
+                <span style={{ width: `${((r.rate ?? 0) / max) * 100}%`, background: overall && (r.rate ?? 0) < overall - 3 ? "var(--warn)" : "var(--ink-2)" }} />
               </div>
             </td>
             <td className="r num" style={{ width: 70 }}><b>{pct(r.rate)}</b></td>

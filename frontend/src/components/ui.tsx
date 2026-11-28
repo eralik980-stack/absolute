@@ -108,3 +108,30 @@ export function Figure({ value, label, tone, to }: { value: ReactNode; label: st
     <div className={`figure ${tone ?? ""}`}>{inner}</div>
   );
 }
+
+// ---------- brand ----------
+export function Mark({ size = 28 }: { size?: number }) {
+  // an ear tag seen from the front: the product's one recognisable object
+  return (
+    <svg width={size} height={size * 1.12} viewBox="0 0 100 112" aria-hidden>
+      <defs>
+        <linearGradient id="mk" x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0" stopColor="#f3d25e" />
+          <stop offset="1" stopColor="#d9ae2c" />
+        </linearGradient>
+      </defs>
+      <path d="M50 0C78 0 100 18 100 46v54a12 12 0 0 1-12 12H12A12 12 0 0 1 0 100V46C0 18 22 0 50 0z" fill="url(#mk)" />
+      <circle cx="50" cy="20" r="8" fill="#0e0f10" />
+      <text x="50" y="88" textAnchor="middle" fontFamily="Golos Text, system-ui" fontWeight="700" fontSize="34" fill="#1b1707">ID</text>
+    </svg>
+  );
+}
+
+export function Logo({ to = "/" }: { to?: string }) {
+  return (
+    <Link to={to} className="brand" aria-label="BoviID — на главную">
+      <Mark />
+      <span>BoviID<small>паспорт стада</small></span>
+    </Link>
+  );
+}

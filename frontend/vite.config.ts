@@ -3,5 +3,7 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  // three.js is a separate chunk loaded only on the passport page
+  build: { chunkSizeWarningLimit: 800 },
   server: { port: 5173, proxy: { "/api": "http://127.0.0.1:8000" } },
 });

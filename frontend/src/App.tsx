@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, fmtDate, storedUser, storeUser, type User } from "./api";
-import { Logo, SessionCtx, useApi, useSession, type Meta } from "./components/ui";
+import { Logo, LookSwitch, SessionCtx, useApi, useSession, type Meta } from "./components/ui";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Workspace from "./pages/Workspace";
@@ -129,6 +129,7 @@ function Top() {
       <div className="who">
         <span className="avatar" aria-hidden>{initials}</span>
         <span className="who-name"><b>{user?.surname ?? user?.name}</b><br />{user?.role_label}{meta ? ` · данные на ${fmtDate(meta.as_of)}` : ""}</span>
+        <LookSwitch />
         <button onClick={() => { signOut(); nav("/"); }}>Выйти</button>
       </div>
     </header>

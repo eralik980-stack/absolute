@@ -116,8 +116,8 @@ export function Mark({ size = 26 }: { size?: number }) {
   // the ear tag itself: the product's one recognisable object
   return (
     <svg width={size} height={(size * 86) / 68} viewBox="0 0 68 86" aria-hidden>
-      <path d={TAG_PATH} fill="#a9c89d" fillRule="evenodd" />
-      <text x="34" y="66" textAnchor="middle" fontFamily="Golos Text, system-ui, sans-serif" fontWeight="600" fontSize="23" fill="#13200f">ID</text>
+      <path d={TAG_PATH} style={{ fill: "var(--accent)" }} fillRule="evenodd" />
+      <text x="34" y="66" textAnchor="middle" fontFamily="Golos Text, system-ui, sans-serif" fontWeight="600" fontSize="23" style={{ fill: "var(--accent-ink)" }}>ID</text>
     </svg>
   );
 }
@@ -142,6 +142,81 @@ export function Remark({ level, children }: { level: string; children: ReactNode
     <div className={`flag ${level}`} role={level === "critical" ? "alert" : undefined}>
       <svg className="fi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
       <div>{children}</div>
+    </div>
+  );
+}
+
+// ---------- appearance: three palettes, sharp or square corners ----------
+export const PALETTES = [
+  { key: "graphite", name: "Графит", chips: ["#151a1d", "#20272b", "#a9c89d"] },
+  { key: "linen", name: "Лён", chips: ["#171615", "#22201e", "#dacdb5"] },
+  { key: "milk", name: "Молоко", chips: ["#f3f2ee", "#ffffff", "#2f6b45"] },
+] as const;
+type Look = { palette: string; corners: string };
+const LOOK_KEY = "boviid.look";
+
+export function readLook(): Look {
+  try {
+    return { palette: "graphite", corners: "sharp", ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}") };
+  } catch {
+    return { palette: "graphite", corners: "sharp" };
+  }
+}
+export function applyLook(l: Look) {
+  const r = document.documentElement;
+  if (l.palette === "graphite") delete r.dataset.palette;
+  else r.dataset.palette = l.palette;
+  if (l.corners === "square") r.dataset.corners = "square";
+  else delete r.dataset.corners;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(r).getPropertyValue("--ground").trim());
+  try {
+    localStorage.setItem(LOOK_KEY, JSON.stringify(l));
+  } catch {
+    /* storage may be unavailable */
+  }
+}
+
+export function LookSwitch() {
+  const [look, setLook] = useState<Look>(readLook);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as HTMLElement).closest(".look")) setOpen(false);
+    };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("mousedown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const set = (patch: Partial<Look>) => {
+    const next = { ...look, ...patch };
+    setLook(next);
+    applyLook(next);
+  };
+  return (
+    <div className="look">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><span className="sw" aria-hidden />Вид</button>
+      {open && (
+        <div className="look-pop" role="dialog" aria-label="Вид интерфейса">
+          <h4>Палитра</h4>
+          <div className="opts">
+            {PALETTES.map((p) => (
+              <button key={p.key} type="button" className="opt" aria-pressed={look.palette === p.key} onClick={() => set({ palette: p.key })}>
+                <span className="chips" aria-hidden>{p.chips.map((c) => <i key={c} style={{ background: c }} />)}</span>
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <h4 style={{ marginTop: 12 }}>Углы</h4>
+          <div className="row2" style={{ marginTop: 0 }}>
+            <button type="button" aria-pressed={look.corners !== "square"} onClick={() => set({ corners: "sharp" })}>Острые</button>
+            <button type="button" aria-pressed={look.corners === "square"} onClick={() => set({ corners: "square" })}>Квадратные</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

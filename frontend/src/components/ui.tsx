@@ -110,19 +110,14 @@ export function Figure({ value, label, tone, to }: { value: ReactNode; label: st
 }
 
 // ---------- brand ----------
-export function Mark({ size = 28 }: { size?: number }) {
-  // an ear tag seen from the front: the product's one recognisable object
+export const TAG_PATH = "M22 20V12a12 12 0 0 1 24 0v8c4 4 22 6 22 16l-2 38q0 12-12 12H14Q2 86 2 74L0 36c0-10 18-12 22-16zM34 7.8a4.2 4.2 0 1 0 0 8.4a4.2 4.2 0 1 0 0-8.4z";
+
+export function Mark({ size = 26 }: { size?: number }) {
+  // the ear tag itself: the product's one recognisable object
   return (
-    <svg width={size} height={size * 1.12} viewBox="0 0 100 112" aria-hidden>
-      <defs>
-        <linearGradient id="mk" x1="0" y1="0" x2="0.3" y2="1">
-          <stop offset="0" stopColor="#f3d25e" />
-          <stop offset="1" stopColor="#d9ae2c" />
-        </linearGradient>
-      </defs>
-      <path d="M50 0C78 0 100 18 100 46v54a12 12 0 0 1-12 12H12A12 12 0 0 1 0 100V46C0 18 22 0 50 0z" fill="url(#mk)" />
-      <circle cx="50" cy="20" r="8" fill="#0e0f10" />
-      <text x="50" y="88" textAnchor="middle" fontFamily="Golos Text, system-ui" fontWeight="700" fontSize="34" fill="#1b1707">ID</text>
+    <svg width={size} height={(size * 86) / 68} viewBox="0 0 68 86" aria-hidden>
+      <path d={TAG_PATH} fill="#ecc33e" fillRule="evenodd" />
+      <text x="34" y="66" textAnchor="middle" fontFamily="Martian Mono Variable, ui-monospace, monospace" fontWeight="700" fontSize="22" fill="#15120a">ID</text>
     </svg>
   );
 }

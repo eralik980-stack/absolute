@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDate } from "../api";
-import { Logo } from "../components/ui";
+import { Logo, TAG_PATH } from "../components/ui";
 import type { Meta } from "../components/ui";
 
-const VISUAL = "/media/farm.webp";
+const VISUAL = `${import.meta.env.BASE_URL}media/farm.webp`;
 
 /** Public front page: one headline, one picture, one way in. */
 export default function Landing({ meta }: { meta: Meta | null }) {
@@ -39,10 +39,20 @@ export default function Landing({ meta }: { meta: Meta | null }) {
           ) : (
             <div className="hang">
               <span className="cord" />
-              <span className="tag big">
-                <b>1261</b>
-                <span className="tg-inzh">KZT160114935</span>
-              </span>
+              <svg className="big" viewBox="0 0 68 86" role="img" aria-label="Ушная бирка KZT160114935">
+                <defs>
+                  <linearGradient id="tg" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stopColor="#f3cd45" />
+                    <stop offset="1" stopColor="#dcb027" />
+                  </linearGradient>
+                </defs>
+                <path d={TAG_PATH} fill="url(#tg)" fillRule="evenodd" />
+                <g fontFamily="Martian Mono Variable, ui-monospace, monospace" fill="#15120a" textAnchor="middle">
+                  <text x="34" y="44" fontSize="4.6" fontWeight="600">KZ</text>
+                  <text x="34" y="62" fontSize="15" fontWeight="800">14935</text>
+                  <text x="34" y="72" fontSize="5" fontWeight="500">KZT160114935</text>
+                </g>
+              </svg>
               <span className="floor" />
             </div>
           )}

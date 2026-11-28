@@ -31,7 +31,13 @@ export class ApiError extends Error {
   }
 }
 
+export const STATIC = import.meta.env.VITE_STATIC === "1";
+
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (STATIC) {
+    const { staticRequest } = await import("./staticApi");
+    return staticRequest<T>(method, url, body);
+  }
   const headers: Record<string, string> = {};
   const u = storedUser();
   if (u) headers["X-User"] = u.key;

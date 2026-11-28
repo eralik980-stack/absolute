@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { createEarTag, type EarTag } from "./earTag";
 
 export type StageOptions = {
   modelUrl: string;
@@ -77,6 +78,12 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   rim.position.set(-4, 3, -5);
   scene.add(rim);
 
+
+  // a soft light from the viewer's side, raised for the close-up so the dark ear reads
+  const key = new THREE.PointLight(0xfff4e6, 0, 3, 2);
+  camera.add(key);
+  scene.add(camera);
+  let keyTarget = 0;
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = !o.reducedMotion;
@@ -146,7 +153,9 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
     // the fallback tag is shown face-on; the cow is approached from where the viewer already is
     const dir = spin
       ? new THREE.Vector3(0.16, 0.06, 1).normalize()
-      : new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
+      : earTag
+        ? tagFacing.clone().add(new THREE.Vector3(0, 0.22, 0)).normalize()
+        : new THREE.Vector3().subVectors(camera.position, controls.target).normalize();
     // narrow screens (phones) need a step back to keep the whole tag in frame
     const d = tagDist / Math.min(1, Math.max(0.45, camera.aspect));
     const pos = tagPoint.clone().add(dir.multiplyScalar(d));
@@ -154,16 +163,20 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
     // on phones the details card sits over the lower half: keep the tag in the upper half
     const target = tagPoint.clone();
     if (window.matchMedia("(max-width: 900px)").matches) {
-      target.y -= d * 0.22;
-      pos.y -= d * 0.22;
+      target.y -= d * 0.12;
+      pos.y -= d * 0.12;
     }
     fly(pos, target);
     focused = true;
+    keyTarget = spin ? 0 : 0.35;
+    hotspot.classList.add("focused");
     o.onTag?.(true);
   }
   function reset() {
     fly(home.pos.clone(), home.target.clone());
     focused = false;
+    keyTarget = 0;
+    hotspot.classList.remove("focused");
     o.onTag?.(false);
   }
   hotspot.addEventListener("click", (e) => {
@@ -190,13 +203,13 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
     new THREE.Vector3(box.min.x + f[0] * size.x, box.min.y + f[1] * size.y, box.min.z + f[2] * size.z);
 
   // ---------- load the cow, or fall back to the ear tag ----------
-  type Cfg = { tag?: number[]; yaw?: number; dist?: number };
+  type Cfg = { tag?: number[]; out?: number[]; yaw?: number; dist?: number; tagScale?: number };
   const cfgP: Promise<Cfg> = o.configUrl
     ? fetch(o.configUrl).then((r) => (r.ok ? r.json() : {})).catch(() => ({}))
     : Promise.resolve({});
 
   const draco = new DRACOLoader();
-  draco.setDecoderPath("/draco/"); // served locally: the farm network may be offline
+  draco.setDecoderPath(`${import.meta.env.BASE_URL}draco/`); // served locally: the farm network may be offline
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
 
@@ -224,8 +237,10 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
           /* ignore */
         }
         const f = stored ?? cfg.tag ?? guessTag();
-        tagPoint.copy(fromFractions(f));
-        tagDist = cfg.dist ?? 0.85;
+        const out = new THREE.Vector3(...((cfg.out as [number, number, number]) ?? [0, 0, 1])).normalize();
+        tagScale = cfg.tagScale ?? 1;
+        mountTag(fromFractions(f), out, false);
+        tagDist = cfg.dist ?? 0.3;
         if (g.animations.length && !o.reducedMotion) {
           mixer = new THREE.AnimationMixer(model);
           const clip = g.animations.find((a) => /idle|breath|stand|eat/i.test(a.name)) ?? g.animations[0];
@@ -243,6 +258,46 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
       },
     );
   });
+
+  // ---------- the ear tag on the cow ----------
+  let earTag: EarTag | null = null;
+  let tagScale = 1;
+  const tagFacing = new THREE.Vector3(0, 0, 1);
+  const hotPoint = new THREE.Vector3(); // the hotspot sits on the stud, not over the printed number
+  const up = new THREE.Vector3(0, 1, 0);
+  /** Pierce the ear at `point`. `out` points away from the ear surface; with `exact` the point is already on it. */
+  function mountTag(point: THREE.Vector3, out: THREE.Vector3, exact: boolean, surfaceNormal?: THREE.Vector3) {
+    if (!subject) return;
+    let p = point.clone();
+    let n = (surfaceNormal ?? out).clone();
+    if (!exact) {
+      ray.set(point.clone().addScaledVector(out, 0.25), out.clone().negate());
+      const hit = ray.intersectObject(subject, true)[0];
+      if (hit && hit.distance < 0.5) {
+        p = hit.point.clone();
+        if (hit.face) n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      }
+    }
+    const nh = new THREE.Vector3(n.x, 0, n.z);
+    if (nh.lengthSq() < 1e-4) nh.set(out.x, 0, out.z);
+    nh.normalize();
+    tagFacing.copy(nh);
+    if (!earTag) {
+      earTag = createEarTag(o.tagLines.inzh);
+      scene.add(earTag.group);
+    }
+    const g = earTag.group;
+    const x = new THREE.Vector3().crossVectors(up, nh).normalize();
+    g.matrix.identity();
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, nh));
+    g.rotateX(-0.18); // the flag hangs a little away from the ear
+    g.rotateZ(0.06);
+    g.position.copy(p).addScaledVector(n.normalize(), 0.009); // clear of the ear surface
+    g.scale.setScalar(tagScale);
+    g.updateMatrixWorld(true);
+    tagPoint.copy(earTag.center).applyMatrix4(g.matrixWorld);
+    hotPoint.set(0, 0.004, 0.006).applyMatrix4(g.matrixWorld);
+  }
 
   // a sensible first guess: ear near the top of the head at the far end of the long axis
   function guessTag(): number[] {
@@ -326,14 +381,25 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   renderer.domElement.addEventListener("click", (e) => {
+    if (!o.calibrate && earTag) {
+      const r = renderer.domElement.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      if (ray.intersectObject(earTag.group, true).length) {
+        if (focused) reset();
+        else focusTag();
+      }
+      return;
+    }
     if (!o.calibrate || !subject || spin) return;
     const r = renderer.domElement.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObject(subject, true)[0];
-    if (!hit) return;
+    if (!hit || !subject) return;
     const f = [(hit.point.x - box.min.x) / size.x, (hit.point.y - box.min.y) / size.y, (hit.point.z - box.min.z) / size.z].map((v) => +v.toFixed(3));
-    tagPoint.copy(hit.point);
+    const n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : new THREE.Vector3(0, 0, 1);
+    mountTag(hit.point, n, true, n);
     try {
       localStorage.setItem(ANCHOR_KEY, JSON.stringify(f));
     } catch {
@@ -371,6 +437,7 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
       controls.target.lerpVectors(anim.from.target, anim.to.target, k);
     }
     mixer?.update(dt);
+    key.intensity += (keyTarget - key.intensity) * Math.min(1, dt * (o.reducedMotion ? 60 : 3));
     if (spin && !o.reducedMotion && !focused) spin.rotation.y += dt * 0.25;
     if (spin && focused) {
       // turn the face to the viewer
@@ -382,7 +449,7 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
 
     if (subject) {
       const w = el.clientWidth, h = el.clientHeight;
-      const p = spin ? spinTagPoint() : tagPoint;
+      const p = spin ? spinTagPoint() : earTag ? hotPoint : tagPoint;
       v.copy(p).project(camera);
       hotspot.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
       // hide the hotspot when the body itself is in front of the ear
@@ -411,6 +478,8 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
     return tagMesh!.localToWorld(face);
   }
 
+  if (o.calibrate) (window as unknown as { __stage: unknown }).__stage = { THREE, camera, controls, scene, mountTag: (p: number[], n: number[]) => mountTag(new THREE.Vector3(...(p as [number, number, number])), new THREE.Vector3(...(n as [number, number, number])).normalize(), false) };
+
   return {
     hotspot,
     focusTag,
@@ -422,6 +491,7 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
       ro.disconnect();
       controls.dispose();
       draco.dispose();
+      earTag?.dispose();
       renderer.dispose();
       scene.traverse((m) => {
         const mesh = m as THREE.Mesh;

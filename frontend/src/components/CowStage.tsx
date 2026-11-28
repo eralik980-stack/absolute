@@ -10,9 +10,10 @@ type Props = {
   latest: Rec | null;
 };
 
-const MODEL = "/models/cow.glb";
-const CONFIG = "/models/cow.json";
-const POSTER = "/models/cow-poster.webp";
+// the serverless demo ships the same model as glTF JSON (see backend/scripts/export_static.py)
+const MODEL = `${import.meta.env.BASE_URL}models/${import.meta.env.VITE_STATIC === "1" ? "cow.gltf.json" : "cow.glb"}`;
+const CONFIG = `${import.meta.env.BASE_URL}models/cow.json`;
+const POSTER = `${import.meta.env.BASE_URL}models/cow-poster.webp`;
 
 /** Left half of the passport: the animal in a dark room under one light, with the ear tag you can zoom to. */
 export default function CowStage({ inv, inzh, latest }: Props) {
@@ -22,7 +23,7 @@ export default function CowStage({ inv, inzh, latest }: Props) {
   const [focused, setFocused] = useState(false);
   const [calib, setCalib] = useState<number[] | null>(null);
   const reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const calibrate = new URLSearchParams(location.search).has("calib");
+  const calibrate = new URLSearchParams(location.search).has("calib") || location.hash.includes("calib");
 
   useEffect(() => {
     let cancelled = false;

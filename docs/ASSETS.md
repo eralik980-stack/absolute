@@ -4,7 +4,7 @@
 
 | Файл | Что это | Без него |
 |---|---|---|
-| `models/cow.glb` | 3D-модель коровы для паспорта (одна на всех животных) | показывается 3D-бирка с номерами животного |
+| `models/cow.glb` | 3D-модель коровы для паспорта (одна на всех животных); бирка на ухе рисуется кодом (`src/stage/earTag.ts`) | показывается крупная 3D-бирка |
 | `models/cow.json` | точка уха с биркой, разворот модели | точка угадывается по габаритам |
 | `models/cow-poster.webp` | картинка коровы для браузеров без 3D | только текст |
 | `media/farm.webp` | главный кадр лендинга, 5:4 | висящая бирка |
@@ -54,3 +54,13 @@
 > Minimal flat vector logo mark for "BoviID", a digital passport for dairy cattle. A single rounded cattle ear tag shape seen from the front, warm yellow (#E9C246), with a small round hole near the top and the letters "ID" in a bold geometric sans-serif in very dark olive (#1B1707). Perfectly centred, solid colours, no gradients, no shadows, no outlines in other colours, no cow drawing, no text other than "ID". Transparent background, square canvas, plenty of padding. Clean, Apple-like simplicity.
 
 Сохраните как SVG (через векторизацию, например vectorizer.ai) и замените содержимое `Mark`.
+
+## Демо без сервера
+
+Для ссылки, которую можно открыть без бэкенда (жюри, телефон):
+
+    cd frontend && npm run build:static
+    cd ../backend && python -m scripts.export_static ../frontend/dist-static/api
+
+Папка `frontend/dist-static` — готовый сайт: данные комплекса лежат в нём JSON-файлами, поиск работает в браузере,
+запись событий отключена и честно об этом сообщает. В ней данные предприятия — не выкладывайте её публично и не коммитьте.

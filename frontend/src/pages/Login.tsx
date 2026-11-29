@@ -1,5 +1,6 @@
 import { fmtDate } from "../api";
 import { Loading, useSession } from "../components/ui";
+import { greeting } from "../lib/greet";
 
 export default function Login() {
   const { meta, signIn } = useSession();
@@ -16,7 +17,8 @@ export default function Login() {
             </p>
           </div>
         </div>
-        <h2 style={{ marginTop: 24 }}>Войдите как</h2>
+        <h2 style={{ marginTop: 24 }}>{greeting()}! Кто вы на ферме?</h2>
+        <p className="muted">Пароль не нужен — выберите должность, и BoviID покажет ваш план на сегодня.</p>
         {!meta ? (
           <Loading what="Подключаемся к серверу" />
         ) : (

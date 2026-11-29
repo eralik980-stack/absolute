@@ -13,6 +13,8 @@ import DataQuality from "./pages/DataQuality";
 import Analytics from "./pages/Analytics";
 import Campaign from "./pages/Campaign";
 import { DEMO } from "./demo";
+import QuickFind from "./components/QuickFind";
+import { greeting } from "./lib/greet";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(storedUser());
@@ -66,6 +68,10 @@ export default function App() {
         <div className="shell">
           <Side />
           <main className="main" id="main">
+            <div className="topbar">
+              <span className="hello">{greeting()}, {user.name.split(" ")[0]}</span>
+              <QuickFind />
+            </div>
             <Routes>
               <Route path="/" element={<Today />} />
               <Route path="/herd" element={<Herd />} />

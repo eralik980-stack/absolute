@@ -1,24 +1,30 @@
 import { useEffect, useRef, useState } from "react";
 import { fmtDate } from "../api";
 import type { Stage, StageState } from "../stage/createStage";
+import { coatFor } from "../stage/coat";
 
 type Rec = { date: string; title: string; detail: string | null; source: { sheet: string; row: number | null; method: string; by?: string } | null };
 
 type Props = {
   hero?: boolean;
+  /** the big word in the fog behind the cow (the animal's name, or the product name on the landing) */
+  word?: string | null;
   inv: number | null;
   inzh: string | null;
   latest: Rec | null;
+  /** passport data that shapes the illustration: coat by breed and ИНЖ, size by age */
+  breed?: string | null;
+  birth?: string | null;
+  asOf?: string | null;
 };
 
 // the serverless demo ships the same model as glTF JSON (see backend/scripts/export_static.py)
 const MODEL = `${import.meta.env.BASE_URL}models/${import.meta.env.VITE_STATIC === "1" ? "cow.model.json" : "cow.glb"}`;
 const CONFIG = `${import.meta.env.BASE_URL}models/cow.json`;
 const POSTER = `${import.meta.env.BASE_URL}models/cow-poster.jpg`;
-const HERO_POSTER = `${import.meta.env.BASE_URL}models/cow-hero.jpg`;
 
 /** Left half of the passport: the animal in a dark room under one light, with the ear tag you can zoom to. */
-export default function CowStage({ hero = false, inv, inzh, latest }: Props) {
+export default function CowStage({ hero = false, word, inv, inzh, latest, breed = null, birth = null, asOf = null }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const [state, setState] = useState<StageState>("loading");
@@ -41,6 +47,8 @@ export default function CowStage({ hero = false, inv, inzh, latest }: Props) {
         reducedMotion: reduced,
         calibrate,
         hero,
+        coat: coatFor({ inzh, breed, birth_date: birth, as_of: asOf }),
+        bg: getComputedStyle(el).getPropertyValue("--stage").trim(),
         onState: setState,
         onTag: setFocused,
         onCalib: setCalib,
@@ -57,13 +65,20 @@ export default function CowStage({ hero = false, inv, inzh, latest }: Props) {
     };
     // the stage is rebuilt only when the animal changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [inv, inzh, attempt]);
+  }, [inv, inzh, breed, birth, attempt]);
 
   return (
     <>
       {/* a still of the same scene shows at once; the live 3D fades in over it */}
-      <img className={`stage-poster ${state === "model" ? "gone" : ""}`} src={hero ? HERO_POSTER : POSTER} alt="" aria-hidden
+      <img className={`stage-poster ${state === "model" ? "gone" : ""}`} src={POSTER} alt="" aria-hidden
         onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
+      {word && (
+        // the name stands behind the cow in the fog; it steps back during the close-up of the tag
+        <div className={`stage-word ${focused ? "away" : ""} ${state === "model" ? "on" : ""}`} aria-hidden style={{ ["--n" as string]: Math.max(word.length, 4) }}>
+          {word}
+        </div>
+      )}
+      <div className="stage-fog" aria-hidden><i /><i /></div>
       <div ref={box} className={`stage ${state === "model" ? "ready" : ""}`} />
       {state === "loading" && <div className="stage-load" role="status"><span />Загружаем 3D-модель</div>}
       {state === "error" && (
@@ -104,7 +119,7 @@ export default function CowStage({ hero = false, inv, inzh, latest }: Props) {
       ) : (
       <div className="stage-ui">
           <p className="stage-note">
-            {state === "model" && "Иллюстрация: одна 3D-модель для всех животных. Номера на бирке — этого животного."}
+            {state === "model" && "Иллюстрация по данным паспорта: окрас — по породе и ИНЖ, размер — по возрасту, номера на бирке — этого животного."}
           </p>
           {state === "model" && (
             <div className="stage-ctl">

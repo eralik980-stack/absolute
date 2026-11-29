@@ -65,7 +65,7 @@ export default function Passport() {
   return (
     <div className="pp">
       <section className="pp-stage" aria-label="3D-вид животного">
-        <CowStage inv={a.inv_no} inzh={a.inzh} latest={latest} />
+        <CowStage word={a.name ?? (a.inv_no != null ? String(a.inv_no) : null)} inv={a.inv_no} inzh={a.inzh} latest={latest} breed={a.breed} birth={a.birth_date} asOf={p.as_of} />
       </section>
 
       <div className="pp-body">

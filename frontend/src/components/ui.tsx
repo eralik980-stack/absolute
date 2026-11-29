@@ -137,6 +137,7 @@ export function Remark({ level, children }: { level: string; children: ReactNode
 
 // ---------- appearance: three palettes, sharp or square corners ----------
 export const PALETTES = [
+  { key: "mono", name: "Чёрно-белая", chips: ["#ffffff", "#000000", "#ffffff"] },
   { key: "linen", name: "Тёмная", chips: ["#171615", "#22201e", "#dacdb5"] },
   { key: "milk", name: "Светлая", chips: ["#f3f2ee", "#ffffff", "#2f6b45"] },
 ] as const;
@@ -145,10 +146,10 @@ const LOOK_KEY = "boviid.look";
 
 export function readLook(): Look {
   try {
-    const l = { palette: "linen", corners: "sharp", ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}") };
-    return l.palette === "milk" ? l : { ...l, palette: "linen" }; // the graphite option is gone
+    const l = { palette: "mono", corners: "sharp", ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}") };
+    return ["mono", "linen", "milk"].includes(l.palette) ? l : { ...l, palette: "mono" };
   } catch {
-    return { palette: "linen", corners: "sharp" };
+    return { palette: "mono", corners: "sharp" };
   }
 }
 export function applyLook(l: Look) {

@@ -13,6 +13,7 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createEarTag, type EarTag } from "./earTag";
+import { applyCoat, type Coat } from "./coat";
 
 export type StageOptions = {
   modelUrl: string;
@@ -22,6 +23,10 @@ export type StageOptions = {
   calibrate?: boolean;
   /** landing: open straight on the head and the tag, drag within a small range, slow idle drift */
   hero?: boolean;
+  /** per-animal coat and size; omitted → the model as it is */
+  coat?: Coat;
+  /** the room colour behind the canvas (CSS), used for the fog */
+  bg?: string;
   onState?: (s: StageState) => void;
   onTag?: (focused: boolean) => void;
   onCalib?: (at: number[]) => void;
@@ -53,7 +58,7 @@ function loadModel(loader: GLTFLoader, url: string, done: (g: GLTF) => void, fai
 export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   let renderer: THREE.WebGLRenderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   } catch {
     o.onState?.("no-webgl");
     return null;
@@ -70,27 +75,48 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   el.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(BG);
-  scene.fog = new THREE.Fog(BG, 4.4, 11);
+  // transparent canvas: the room colour and the big word behind the cow are drawn by the page
+  renderer.setClearColor(0x000000, 0);
+  const room = new THREE.Color(o.bg || BG);
+  scene.fog = new THREE.Fog(room, 4.2, 10.5);
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.03, 60);
   camera.position.set(4.6, 1.9, 5.2);
   scene.add(camera);
 
   // the endless floor: pale under the light, fogged into darkness at the edges
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(40, 96), new THREE.MeshStandardMaterial({ color: 0xcfcac1, roughness: 0.96 }));
+  // a pool of pale floor under the light; it fades to nothing at the rim, so beyond it is the room
+  // itself (and the word behind the cow), with no horizon line and no visible edge of the light
+  const fade = document.createElement("canvas");
+  fade.width = fade.height = 256;
+  {
+    const g = fade.getContext("2d")!;
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    gr.addColorStop(0, "#fff");
+    gr.addColorStop(0.3, "#fff");
+    gr.addColorStop(0.62, "rgb(110,110,110)");
+    gr.addColorStop(0.85, "rgb(22,22,22)");
+    gr.addColorStop(1, "#000");
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 256, 256);
+  }
+  const floor = new THREE.Mesh(
+    new THREE.CircleGeometry(4.6, 128),
+    new THREE.MeshStandardMaterial({ color: 0xd8d4cc, roughness: 0.96, transparent: true, alphaMap: new THREE.CanvasTexture(fade) }),
+  );
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
+  floor.renderOrder = -1;
   scene.add(floor);
 
-  const spot = new THREE.SpotLight(0xfff2de, 150, 20, 0.36, 0.9, 2);
+  const spot = new THREE.SpotLight(0xfff4e6, 190, 22, 0.5, 1, 2); // full penumbra: the light has no edge, it just fades
   spot.position.set(0.4, 7.2, 1.4);
   spot.castShadow = true;
   spot.shadow.mapSize.set(2048, 2048);
   spot.shadow.bias = -0.0004;
   spot.shadow.radius = 6;
   scene.add(spot, spot.target);
-  scene.add(new THREE.HemisphereLight(0xfff8ee, BG, 0.22));
+  scene.add(new THREE.HemisphereLight(0xfff8ee, room, 0.22));
   const rim = new THREE.DirectionalLight(0xc9d6ff, 0.6);
   rim.position.set(-4, 3, -5);
   scene.add(rim);
@@ -131,11 +157,13 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
 
   function frame() {
     // fit the whole animal whatever the panel's shape: bounding sphere vs the narrower field of view
-    const r = size.length() / 2;
+    // framed for a grown cow, so a calf or heifer really looks smaller in the same room
+    const k = o.coat?.scale ?? 1;
+    const r = size.length() / 2 / k;
     const vfov = THREE.MathUtils.degToRad(camera.fov);
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const dist = (r / Math.sin(Math.min(vfov, hfov) / 2)) * 0.98;
-    home.target.set(center.x, size.y * 0.44, center.z);
+    home.target.set(center.x, (size.y / k) * 0.44, center.z);
     home.pos.copy(home.target).addScaledVector(new THREE.Vector3(0.62, 0.22, 0.78).normalize(), dist);
     camera.position.copy(home.pos);
     controls.target.copy(home.target);
@@ -259,8 +287,19 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
       model.position.y -= box.min.y;
       scene.add(model);
       box.setFromObject(model);
+      if (o.coat && o.coat.scale !== 1) {
+        // calves and heifers are smaller: scale about the hooves
+        model.scale.multiplyScalar(o.coat.scale);
+        box.setFromObject(model);
+        const c1 = box.getCenter(new THREE.Vector3());
+        model.position.x -= c1.x;
+        model.position.z -= c1.z;
+        model.position.y -= box.min.y;
+        box.setFromObject(model);
+      }
       box.getSize(size);
       box.getCenter(center);
+      if (o.coat) applyCoat(model, box, o.coat);
       cow = model;
 
       let stored: number[] | null = null;
@@ -277,22 +316,16 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
 
       frame();
       if (o.hero) {
-        // the head and the tag, framed from the front; the visitor can turn it a little
-        const dir = tagFacing.clone().add(new THREE.Vector3(0.1, 0.2, 0.25)).normalize();
-        const target = tagPoint.clone().addScaledVector(tagFacing, -0.28).add(new THREE.Vector3(0, -0.1, 0));
-        const d = 1.9 / Math.min(1, Math.max(0.6, camera.aspect));
-        camera.position.copy(target).addScaledVector(dir, d);
-        controls.target.copy(target);
-        controls.update();
+        // landing: the whole cow, a slow sway, a little freedom to turn it
         const az = controls.getAzimuthalAngle(), pol = controls.getPolarAngle();
-        controls.minAzimuthAngle = az - 0.75;
-        controls.maxAzimuthAngle = az + 0.75;
-        controls.minPolarAngle = Math.max(0.6, pol - 0.35);
-        controls.maxPolarAngle = Math.min(Math.PI / 2 - 0.05, pol + 0.22);
-        controls.minDistance = d * 0.55;
-        controls.maxDistance = d * 1.8;
-        heroBase = { az, target: target.clone(), d };
-        keyTarget = 0.12;
+        const d = camera.position.distanceTo(controls.target);
+        controls.minAzimuthAngle = az - 0.7;
+        controls.maxAzimuthAngle = az + 0.7;
+        controls.minPolarAngle = Math.max(0.7, pol - 0.3);
+        controls.maxPolarAngle = Math.min(Math.PI / 2 - 0.05, pol + 0.15);
+        controls.minDistance = d * 0.7;
+        controls.maxDistance = d * 1.3;
+        heroBase = { az, target: controls.target.clone(), d };
         hotspot.style.display = "none";
         o.onState?.("model");
         return;

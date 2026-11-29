@@ -15,3 +15,5 @@ frontend/dist/
 *.tsbuildinfo
 notes/
 frontend/dist-static/
+media/vo/*.pt
+media/vo/*.wav

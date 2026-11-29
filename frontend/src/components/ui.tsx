@@ -108,3 +108,37 @@ export function Figure({ value, label, tone, to }: { value: ReactNode; label: st
     <div className={`figure ${tone ?? ""}`}>{inner}</div>
   );
 }
+
+// ---------- brand ----------
+export function Logo({ to = "/" }: { to?: string }) {
+  // a wordmark, set in the heading face; no badge
+  return (
+    <Link to={to} className="brand" aria-label="BoviID — на главную">
+      <span className="wm">Bovi<em>ID</em></span>
+      <small>паспорт стада</small>
+    </Link>
+  );
+}
+
+// ---------- remark about the data: neutral panel, icon carries the level ----------
+export function Remark({ level, children }: { level: string; children: ReactNode }) {
+  const d = level === "critical"
+    ? "M12 3l9.5 16.5h-19L12 3zm0 6v5m0 3v.01"
+    : level === "warning"
+      ? "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5v5m0 3v.01"
+      : "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 8v5m0-8v.01";
+  return (
+    <div className={`flag ${level}`} role={level === "critical" ? "alert" : undefined}>
+      <svg className="fi" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+// ---------- appearance: black and white, square corners — one look, no switch ----------
+export function applyLook() {
+  const r = document.documentElement;
+  r.dataset.palette = "mono";
+  r.dataset.corners = "square";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
+}

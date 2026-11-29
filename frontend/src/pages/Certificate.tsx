@@ -22,7 +22,7 @@ export default function Certificate() {
   const lastTreat = p.health.treatments.slice(-5).reverse();
   const actions = ["Исследование на бруцеллёз", "Туберкулинизация", "Исследование на лейкоз", "Вакцинация против ящура", "Вакцинация против сибирской язвы", "Вакцинация против ИРТ, ВД, ПГ-3"];
   return (
-    <div style={{ background: "#fff", minHeight: "100%" }}>
+    <div className="light">
       <div className="no-print row" style={{ padding: 16, justifyContent: "space-between", background: "var(--ground)" }}>
         <Link to={`/animals/${id}`} className="btn">Назад к паспорту</Link>
         <button className="btn primary" onClick={() => window.print()}>Распечатать / сохранить в PDF</button>

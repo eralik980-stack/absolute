@@ -138,7 +138,7 @@ function VoiceModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
       </div>
       {err && <ErrorBox msg={err} />}
       {parsed && (
-        <div className="panel panel-pad stack" style={{ gap: 10, background: "#f8faf8" }}>
+        <div className="panel panel-pad stack" style={{ gap: 10, background: "var(--paper-2)" }}>
           <div className="row" style={{ justifyContent: "space-between" }}>
             <b>{kind?.label}{parsed.animal ? <> — <Link to={`/animals/${parsed.animal.id}`}>инв. {parsed.animal.inv_no}{parsed.animal.name ? ` ${parsed.animal.name}` : ""}</Link></> : ""}</b>
             <span className="faint">дата {fmtDate(parsed.date)}</span>

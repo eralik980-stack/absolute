@@ -259,6 +259,7 @@ def tasks(s: Session, horizon_days: int = 7) -> dict:
 def search(s: Session, q: str | None, group: str | None, status: str | None, sex: str | None,
            flag: str | None, offset: int, limit: int) -> dict:
     stmt = select(m.Animal)
+    exact = []  # an exact number or ИНЖ goes to the top: a collar number is shared over time
     if q:
         q = q.strip()
         digits = "".join(ch for ch in q if ch.isdigit())
@@ -267,10 +268,12 @@ def search(s: Session, q: str | None, group: str | None, status: str | None, sex
             conds.append(m.Animal.inzh.like(f"%{digits}%"))
             if len(digits) <= 5:
                 conds.append(m.Animal.inv_no == int(digits))
+                exact.append(m.Animal.inv_no != int(digits))
                 sub = select(m.InvTenure.animal_id).where(m.InvTenure.inv_no == int(digits))
                 conds.append(m.Animal.id.in_(sub))
         from sqlalchemy import or_
         stmt = stmt.where(or_(*conds))
+        exact.append(m.Animal.inzh != q.upper())
     if group:
         stmt = stmt.where(m.Animal.group_code == group)
     if status == "active":
@@ -288,7 +291,7 @@ def search(s: Session, q: str | None, group: str | None, status: str | None, sex
         stmt = stmt.where(m.Animal.id.in_(select(m.Treatment.animal_id).where(
             m.Treatment.milk_release_date > as_of(s))))
     total = s.scalar(select(func.count()).select_from(stmt.subquery()))
-    rows = s.scalars(stmt.order_by(m.Animal.status != "active", m.Animal.inv_no, m.Animal.id)
+    rows = s.scalars(stmt.order_by(*exact, m.Animal.status != "active", m.Animal.inv_no, m.Animal.id)
                      .offset(offset).limit(limit)).all()
     bulls = bull_names(s)
     return {"total": total, "items": [{
@@ -320,3 +323,38 @@ def campaign_list(s: Session, action: str) -> dict:
     order = {g.code: g.order for g in GROUPS}
     items.sort(key=lambda x: (order.get(x["group_code"], 99), x["inv_no"] or 0))
     return {"action": action, "kind": rule.kind, "as_of": today, "count": len(items), "items": items}
+
+
+def tag_match(s: Session, text: str) -> dict:
+    """Animals whose ИНЖ or collar number fits the digits read off a tag photo, with what to watch."""
+    from .tagmatch import match
+    tenure: dict[int, list[int]] = defaultdict(list)
+    for aid, inv in s.execute(select(m.InvTenure.animal_id, m.InvTenure.inv_no)):
+        tenure[aid].append(inv)
+    bulls = bull_names(s)
+    rows = [{
+        "id": a.id, "inv_no": a.inv_no, "inzh": a.inzh, "name": a.name, "sex": a.sex, "breed": a.breed,
+        "birth_date": a.birth_date, "group": group_name(a.group_code), "status": a.status,
+        "status_label": r.STATUS_LABELS.get(a.status, a.status), "sire": bulls.get(a.sire_code),
+        "exit_date": a.exit_date, "tenure": sorted(set(tenure.get(a.id, [])) | ({a.inv_no} if a.inv_no else set())),
+    } for a in s.scalars(select(m.Animal))]
+    res = match(rows, text)
+    ids = [x["id"] for x in res["items"]]
+    if ids:
+        today = as_of(s)
+        stop = set(s.scalars(select(m.Treatment.animal_id).where(
+            m.Treatment.animal_id.in_(ids), m.Treatment.milk_release_date > today)))
+        herd = load_active(s)
+        issues = set(s.scalars(select(m.DataIssue.animal_id).where(
+            m.DataIssue.animal_id.in_(ids), m.DataIssue.status == "open", m.DataIssue.severity != "info")))
+        for x in res["items"]:
+            w = []
+            if x["id"] in stop:
+                w.append("Стоп-лист: молоко не сдавать")
+            c = herd.get(x["id"])
+            if c is not None and c.positives:
+                w.append("Лейкоз: РИД+ без подтверждения")
+            if x["id"] in issues:
+                w.append("Есть вопросы к данным")
+            x["warnings"] = w
+    return res

@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { fmtDate } from "../api";
-import { AnimalLink, ErrorBox, Loading, Tag, useApi } from "../components/ui";
+import { fmtDate, NONE } from "../api";
+import CowStage from "../components/CowStage";
+import { AnimalLink, ErrorBox, Loading, Remark, Tag, useApi } from "../components/ui";
 import { EntryActions } from "../components/EntryForms";
 import MilkChart from "../components/MilkChart";
 import { AuditLog } from "./DataQuality";
@@ -35,69 +36,97 @@ export type PassportData = {
   issues: { id: number; code: string; severity: string; message: string; status: string; sheet: string; row: number | null }[];
 };
 
-const TABS = ["История", "Родословная", "Воспроизводство", "Удои", "Здоровье", "Происхождение данных"] as const;
+const TABS = ["История", "Родословная", "Воспроизводство", "Удои", "Здоровье", "Источники"] as const;
+
+// the four states a zootechnician asks about, plus "no data"
+const REPRO: Record<string, { label: string; tone: string }> = {
+  pregnant: { label: "стельная", tone: "ok" },
+  open: { label: "яловая", tone: "warn" },
+  awaiting_check: { label: "ожидает УЗИ", tone: "info" },
+  heifer: { label: "не осеменялась", tone: "" },
+};
+export const reproOf = (state: string | null | undefined) => (state && REPRO[state]) || { label: "нет данных", tone: "" };
 
 export default function Passport() {
   const { id } = useParams();
   const { data: p, error, reload } = useApi<PassportData>(`/api/animals/${id}`, [id]);
   const [tab, setTab] = useState<(typeof TABS)[number]>("История");
-  if (error) return <ErrorBox msg={error} />;
-  if (!p) return <Loading what="Собираем историю животного" />;
+  useEffect(() => {
+    if (p) document.title = `${p.animal.name ?? `Инв. ${p.animal.inv_no ?? ""}`} — BoviID`;
+    return () => { document.title = "BoviID — паспорт стада"; };
+  }, [p]);
+  if (error) return <div className="main"><ErrorBox msg={error} /></div>;
+  if (!p) return <div className="main"><Loading what="Собираем историю животного" /></div>;
   const a = p.animal;
   const active = a.status === "active";
+  const sex = a.sex === "M" ? "бычок" : a.sex === "F" ? (p.reproduction.calvings.length ? "корова" : "тёлка") : null;
+  const repro = reproOf(p.reproduction.state);
+  const latest = p.timeline.reduce<PassportData["timeline"][number] | null>((m, e) => (!m || e.date > m.date ? e : m), null);
   return (
-    <div className="stack">
-      <div className="panel panel-pad">
-        <div className="passport-head">
-          <Tag inv={a.inv_no} size="lg" gone={!active} />
-          <div className="stack">
-            <div>
-              <h1>{a.name ?? `Инв. ${a.inv_no ?? "без номера"}`}</h1>
-              <p className="muted" style={{ marginTop: 4 }}>
-                ИНЖ {a.inzh ?? <span className="pill warn">не указан</span>} · {a.sex === "M" ? "бычок" : a.sex === "F" ? (p.reproduction.calvings.length ? "корова" : "тёлка") : "пол не указан"} · {a.breed ?? "порода не указана"}
-                {a.age ? ` · ${a.age}` : ""}
-              </p>
-            </div>
-            <dl className="dl">
-              <dt>Статус</dt>
-              <dd>{active ? <span className="pill ok">в стаде</span> : <span className="pill">{a.status_label} {fmtDate(a.exit_date)}</span>}{active && a.group ? ` · ${a.group}` : ""}</dd>
-              <dt>Рождение</dt>
-              <dd>{fmtDate(a.birth_date)}{a.origin ? ` · ${a.origin}` : ""}{a.origin_country_id ? ` · ${a.origin_country_id}` : ""}</dd>
-              {a.arrival_date && (<><dt>Поступление</dt><dd>{fmtDate(a.arrival_date)}</dd></>)}
-              {p.reproduction.label && (<><dt>Воспроизводство</dt><dd>{p.reproduction.label}{p.reproduction.expected_calving ? `, отёл ожидается ${fmtDate(p.reproduction.expected_calving)}` : ""}</dd></>)}
-            </dl>
+    <div className="pp">
+      <section className="pp-stage" aria-label="3D-вид животного">
+        <CowStage word={a.name ?? (a.inv_no != null ? String(a.inv_no) : null)} inv={a.inv_no} inzh={a.inzh} latest={latest} breed={a.breed} birth={a.birth_date} asOf={p.as_of} />
+      </section>
+
+      <div className="pp-body">
+        <Link to="/" className="pp-back no-print">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
+          К поиску
+        </Link>
+        <h1 className="pp-name">{a.name ?? "Без клички"}{a.inv_no != null && <span className="pp-no"> · № {a.inv_no}</span>}</h1>
+        <div className="pp-ids">
+          <Tag inv={a.inv_no} size="sm" gone={!active} />
+          <span className="faint">инв. № {a.inv_no ?? NONE}</span>
+          <span className="inzh" title="ИНЖ — индивидуальный номер животного">{a.inzh ?? "ИНЖ: нет записи"}</span>
+          {active ? <span className="pill ok">в стаде</span> : <span className="pill">{a.status_label} {fmtDate(a.exit_date)}</span>}
+        </div>
+
+        <dl className="pp-facts">
+          <div><dt>Порода</dt><dd>{a.breed ?? <span className="none">{NONE}</span>}</dd></div>
+          <div><dt>Группа</dt><dd>{active ? a.group ?? <span className="none">{NONE}</span> : <span className="none">выбыла</span>}</dd></div>
+          <div><dt>Дата рождения</dt><dd>{a.birth_date ? fmtDate(a.birth_date) : <span className="none">{NONE}</span>}{a.age ? <span className="faint"> · {a.age}</span> : null}</dd></div>
+          <div><dt>Пол</dt><dd>{sex ?? <span className="none">{NONE}</span>}</dd></div>
+          <div><dt>Воспроизводство</dt><dd>{a.sex === "M" || !active ? <span className="none">{active ? "—" : "не ведётся"}</span> : <span className={`pill ${repro.tone}`}>{repro.label}</span>}</dd></div>
+          <div><dt>Происхождение</dt><dd>{a.origin ?? <span className="none">{NONE}</span>}</dd></div>
+        </dl>
+        {p.reproduction.expected_calving && (
+          <p className="faint" style={{ marginTop: 10 }}>Отёл ожидается {fmtDate(p.reproduction.expected_calving)}{p.reproduction.bull ? `, бык ${p.reproduction.bull}` : ""}</p>
+        )}
+
+        <div className="pp-actions no-print">
+          {active && <EntryActions p={p} onDone={reload} />}
+          <Link className="btn ghost" to={`/animals/${a.id}/certificate`}>Справка для ветконтроля и продажи</Link>
+        </div>
+
+        {p.flags.length > 0 && (
+          <div className="stack pp-section" style={{ gap: 8 }}>
+            {p.flags.map((f, i) => (
+              <Remark key={i} level={f.level}>
+                {f.text}{f.refs && <div className="faint" style={{ fontWeight: 400, marginTop: 2 }}>{f.refs.join("; ")}</div>}
+              </Remark>
+            ))}
           </div>
-          <div className="stack no-print">
-            <Completeness c={p.completeness} />
-            <Link className="btn" to={`/animals/${a.id}/certificate`}>Справка для ветконтроля и продажи</Link>
+        )}
+
+        <div className="pp-section">
+          <Completeness c={p.completeness} />
+        </div>
+
+        <div className="pp-section">
+          <div className="tabs" role="tablist" aria-label="Разделы паспорта">
+            {TABS.map((t) => (
+              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>
+            ))}
+          </div>
+          <div role="tabpanel" key={tab} className="fade-in">
+            {tab === "История" && <Timeline p={p} />}
+            {tab === "Родословная" && <Pedigree p={p} />}
+            {tab === "Воспроизводство" && <Repro p={p} />}
+            {tab === "Удои" && <Milk p={p} />}
+            {tab === "Здоровье" && <Health p={p} />}
+            {tab === "Источники" && <Sources p={p} />}
           </div>
         </div>
-      </div>
-
-      {p.flags.length > 0 && (
-        <div className="stack" style={{ gap: 8 }}>
-          {p.flags.map((f, i) => (
-            <div key={i} className={`flag ${f.level}`} role={f.level === "critical" ? "alert" : undefined}>
-              <div>{f.text}{f.refs && <div className="faint" style={{ fontWeight: 400, marginTop: 2 }}>{f.refs.join("; ")}</div>}</div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {active && <EntryActions p={p} onDone={reload} />}
-
-      <div>
-        <div className="tabs" role="tablist">
-          {TABS.map((t) => (
-            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>{t}</button>
-          ))}
-        </div>
-        {tab === "История" && <Timeline p={p} />}
-        {tab === "Родословная" && <Pedigree p={p} />}
-        {tab === "Воспроизводство" && <Repro p={p} />}
-        {tab === "Удои" && <Milk p={p} />}
-        {tab === "Здоровье" && <Health p={p} />}
-        {tab === "Происхождение данных" && <Sources p={p} />}
       </div>
     </div>
   );
@@ -166,7 +195,7 @@ function Person({ b, label }: { b: Brief | null; label: string }) {
           <div className="faint" style={{ marginTop: 4 }}>{b.inzh ?? "без ИНЖ"} · {fmtDate(b.birth_date)} · {b.status_label}</div>
         </div>
       ) : (
-        <p className="muted" style={{ marginTop: 6 }}>не известна</p>
+        <p className="none" style={{ marginTop: 6 }}>{NONE}</p>
       )}
     </div>
   );
@@ -180,13 +209,13 @@ function Pedigree({ p }: { p: PassportData }) {
         <Person b={ped.mother} label="Мать" />
         <div className="panel panel-pad">
           <div className="faint">Отец</div>
-          <p style={{ marginTop: 6 }}><b>{ped.sire?.name ?? "не известен"}</b></p>
+          <p style={{ marginTop: 6 }}><b>{ped.sire?.name ?? NONE}</b></p>
           {ped.sire_ref && ped.sire_ref !== ped.sire?.code && <p className="faint">в реестре записан как «{ped.sire_ref}»</p>}
         </div>
         <Person b={ped.maternal_grandmother} label="Бабушка по матери" />
         <div className="panel panel-pad">
           <div className="faint">Дед по матери</div>
-          <p style={{ marginTop: 6 }}><b>{ped.maternal_grandsire?.name ?? "не известен"}</b></p>
+          <p style={{ marginTop: 6 }}><b>{ped.maternal_grandsire?.name ?? NONE}</b></p>
         </div>
       </div>
       <section className="panel">
@@ -196,7 +225,7 @@ function Pedigree({ p }: { p: PassportData }) {
             <thead><tr><th>Телёнок</th><th>Пол</th><th>Родился</th><th>Отец</th><th>Статус</th></tr></thead>
             <tbody>
               {p.offspring.map((c) => (
-                <tr key={c.id}><td><AnimalLink a={c} /></td><td>{c.sex === "F" ? "тёлочка" : c.sex === "M" ? "бычок" : "—"}</td><td>{fmtDate(c.birth_date)}</td><td>{c.sire ?? "—"}</td><td>{c.status_label}</td></tr>
+                <tr key={c.id}><td><AnimalLink a={c} /></td><td>{c.sex === "F" ? "тёлочка" : c.sex === "M" ? "бычок" : "—"}</td><td>{fmtDate(c.birth_date)}</td><td>{c.sire ?? <span className="none">{NONE}</span>}</td><td>{c.status_label}</td></tr>
               ))}
             </tbody>
           </table>
@@ -210,8 +239,32 @@ const EASE: Record<string, string> = { easy: "лёгкий", assisted: "с по�
 
 function Repro({ p }: { p: PassportData }) {
   const r = p.reproduction;
+  const st = reproOf(r.state);
   return (
     <div className="stack">
+      {p.animal.sex !== "M" && p.animal.status !== "active" && (
+        <section className="panel panel-pad">
+          <div className="faint">Состояние</div>
+          <div style={{ fontSize: 20, fontWeight: 600, marginTop: 2 }}>{p.animal.status_label} {fmtDate(p.animal.exit_date)}</div>
+          <p className="faint" style={{ marginTop: 6 }}>Животное выбыло — ниже история осеменений и отёлов до выбытия.</p>
+        </section>
+      )}
+      {p.animal.sex !== "M" && p.animal.status === "active" && (
+        <section className="panel panel-pad">
+          <div className="faint">Состояние на {fmtDate(p.as_of)}</div>
+          <div style={{ marginTop: 6 }}><span className={`pill ${st.tone}`} style={{ fontSize: 16.5, padding: "3px 12px" }}>{st.label}</span></div>
+          <dl className="dl" style={{ marginTop: 14 }}>
+            {r.since && (<><dt>{r.state === "pregnant" ? "Осеменение" : "С даты"}</dt><dd>{fmtDate(r.since)}{r.bull ? ` · ${r.bull}` : ""}</dd></>)}
+            {r.days_pregnant != null && (<><dt>Дней стельности</dt><dd>{r.days_pregnant}</dd></>)}
+            {r.expected_calving && (<><dt>Ожидаемый отёл</dt><dd>{fmtDate(r.expected_calving)}</dd></>)}
+            {r.dry_off && (<><dt>Запуск</dt><dd>{fmtDate(r.dry_off)}</dd></>)}
+            {r.check_from && (<><dt>УЗИ с</dt><dd>{fmtDate(r.check_from)}</dd></>)}
+            {r.days_open != null && (<><dt>Дней без стельности</dt><dd>{r.days_open}</dd></>)}
+            {r.services_since_calving != null && (<><dt>Осеменений после отёла</dt><dd>{r.services_since_calving}</dd></>)}
+          </dl>
+          {!r.state && <p className="faint" style={{ marginTop: 8 }}>Нет записей об осеменении и УЗИ.</p>}
+        </section>
+      )}
       <section className="panel">
         <header><h2>Отёлы <span className="faint">{r.calvings.length}</span></h2></header>
         {r.calvings.length === 0 ? <div className="empty">Отёлов не было</div> : (
@@ -220,9 +273,9 @@ function Repro({ p }: { p: PassportData }) {
             <tbody>
               {r.calvings.map((c) => (
                 <tr key={c.id}>
-                  <td>{fmtDate(c.date)}</td><td>{c.lactation}</td><td>{EASE[c.ease] ?? "—"}</td>
-                  <td>{c.calf_id ? <Link to={`/animals/${c.calf_id}`}>инв. {c.calf_inv}</Link> : c.calf_inv ? `инв. ${c.calf_inv}` : "—"} {c.calf_sex === "F" ? "тёлочка" : "бычок"}{c.calf_weight ? `, ${c.calf_weight} кг` : ""}</td>
-                  <td>{[c.twins && "двойня", c.calf_died && "телёнок не выжил", c.retained_placenta && "задержание последа"].filter(Boolean).join(", ") || "—"}</td>
+                  <td>{fmtDate(c.date)}</td><td>{c.lactation}</td><td>{EASE[c.ease] ?? <span className="none">{NONE}</span>}</td>
+                  <td>{c.calf_id ? <Link to={`/animals/${c.calf_id}`}>инв. {c.calf_inv}</Link> : c.calf_inv ? `инв. ${c.calf_inv}` : NONE} {c.calf_sex === "F" ? "тёлочка" : "бычок"}{c.calf_weight ? `, ${c.calf_weight} кг` : ""}</td>
+                  <td>{[c.twins && "двойня", c.calf_died && "телёнок не выжил", c.retained_placenta && "задержание последа"].filter(Boolean).join(", ") || "без особенностей"}</td>
                 </tr>
               ))}
             </tbody>
@@ -252,7 +305,7 @@ function Repro({ p }: { p: PassportData }) {
 }
 
 function Milk({ p }: { p: PassportData }) {
-  if (p.milk.length === 0) return <div className="panel empty">Контрольных доек нет</div>;
+  if (p.milk.length === 0) return <div className="panel empty">Нет данных по удоям</div>;
   return (
     <div className="stack">
       <div className="panel panel-pad"><MilkChart points={p.milk} /></div>
@@ -262,7 +315,7 @@ function Milk({ p }: { p: PassportData }) {
           <thead><tr><th>Лактация</th><th>Отёл</th><th className="r">Доек</th><th className="r">Средний, кг</th><th className="r">Пик, кг</th><th className="r">Соматика ≥ 400 тыс.</th></tr></thead>
           <tbody>
             {p.lactations.map((l) => (
-              <tr key={l.no}><td>{l.no || "—"}</td><td>{fmtDate(l.calving_date)}</td><td className="r">{l.tests}</td><td className="r">{l.avg_milk ?? "—"}</td><td className="r">{l.peak_milk ?? "—"}</td><td className="r">{l.high_scc ? <span className="pill warn">{l.high_scc}</span> : 0}</td></tr>
+              <tr key={l.no}><td>{l.no || "—"}</td><td>{fmtDate(l.calving_date)}</td><td className="r">{l.tests}</td><td className="r">{l.avg_milk ?? <span className="none">{NONE}</span>}</td><td className="r">{l.peak_milk ?? <span className="none">{NONE}</span>}</td><td className="r">{l.high_scc ? <span className="pill warn">{l.high_scc}</span> : 0}</td></tr>
             ))}
           </tbody>
         </table>
@@ -284,8 +337,8 @@ function Health({ p }: { p: PassportData }) {
               {h.schedule.map((s) => (
                 <tr key={s.action}>
                   <td>{s.action}</td><td>{fmtDate(s.last_date)}</td>
-                  <td>{s.last_result === "positive" ? <span className="pill stop">положительно</span> : s.last_result === "negative" ? <span className="pill ok">отрицательно</span> : "—"}</td>
-                  <td>{s.state === "overdue" ? <span className="pill stop">пропущена: {s.campaign}</span> : s.state === "due" ? <span className="pill warn">{s.campaign}</span> : s.campaign ?? "—"}</td>
+                  <td>{s.last_result === "positive" ? <span className="pill stop">положительно</span> : s.last_result === "negative" ? <span className="pill ok">отрицательно</span> : <span className="none">{NONE}</span>}</td>
+                  <td>{s.state === "overdue" ? <span className="pill stop">пропущена: {s.campaign}</span> : s.state === "due" ? <span className="pill warn">{s.campaign}</span> : s.campaign ?? <span className="none">{NONE}</span>}</td>
                 </tr>
               ))}
             </tbody>
@@ -316,7 +369,7 @@ function Health({ p }: { p: PassportData }) {
           <thead><tr><th>Дата</th><th>Мероприятие</th><th>Препарат / метод</th><th>Серия</th><th>Результат</th></tr></thead>
           <tbody>
             {[...h.vet_actions].reverse().map((v) => (
-              <tr key={v.id}><td>{fmtDate(v.date)}</td><td>{v.action}</td><td>{v.method}</td><td>{v.batch}</td><td>{v.result === "positive" ? <span className="pill stop">положительно</span> : v.result === "negative" ? "отрицательно" : "—"}</td></tr>
+              <tr key={v.id}><td>{fmtDate(v.date)}</td><td>{v.action}</td><td>{v.method}</td><td>{v.batch}</td><td>{v.result === "positive" ? <span className="pill stop">положительно</span> : v.result === "negative" ? "отрицательно" : <span className="none">{NONE}</span>}</td></tr>
             ))}
           </tbody>
         </table></div>

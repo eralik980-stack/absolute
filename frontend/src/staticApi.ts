@@ -1,3 +1,4 @@
+import { match } from "./lib/tagMatch";
 /**
  * Serverless demo mode (VITE_STATIC=1): GET requests are answered from JSON exported by
  * backend/scripts/export_static.py, search runs here with the same rules as the server,
@@ -49,6 +50,7 @@ export async function staticRequest<T>(method: string, url: string, body?: unkno
   const direct = Object.entries(m.urls).find(([k]) => norm(k) === norm(url));
   if (direct) return load<T>(direct[1]);
 
+  if (path === "/api/animals/by-tag") return byTag(q.get("text") ?? "") as Promise<T>;
   let mm = path.match(/^\/api\/animals\/(\d+)\/bull-check$/);
   if (mm) {
     const id = +mm[1];
@@ -68,6 +70,23 @@ export async function staticRequest<T>(method: string, url: string, body?: unkno
   if (path === "/api/me") return storedUser() as T;
   if (path === "/api/tasks") return load<T>(m.urls["/api/tasks?days=7"]);
   throw new ApiError(404, "В демо-ссылке этот раздел недоступен");
+}
+
+// same as backend/app/services/herd.py: tag_match()
+async function byTag(text: string) {
+  const { items, flags } = await load<{ items: Row[]; flags: Record<string, number[]> }>("animals.json");
+  const res = match(items, text);
+  return {
+    ...res,
+    items: res.items.map((x) => ({
+      ...x,
+      warnings: [
+        (flags.withdrawal ?? []).includes(x.id) && "Стоп-лист: молоко не сдавать",
+        (flags.positive ?? []).includes(x.id) && "Лейкоз: РИД+ без подтверждения",
+        (flags.issues ?? []).includes(x.id) && "Есть вопросы к данным",
+      ].filter(Boolean),
+    })),
+  };
 }
 
 // same rules as backend/app/services/herd.py: search()

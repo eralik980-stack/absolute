@@ -323,3 +323,38 @@ def campaign_list(s: Session, action: str) -> dict:
     order = {g.code: g.order for g in GROUPS}
     items.sort(key=lambda x: (order.get(x["group_code"], 99), x["inv_no"] or 0))
     return {"action": action, "kind": rule.kind, "as_of": today, "count": len(items), "items": items}
+
+
+def tag_match(s: Session, text: str) -> dict:
+    """Animals whose ИНЖ or collar number fits the digits read off a tag photo, with what to watch."""
+    from .tagmatch import match
+    tenure: dict[int, list[int]] = defaultdict(list)
+    for aid, inv in s.execute(select(m.InvTenure.animal_id, m.InvTenure.inv_no)):
+        tenure[aid].append(inv)
+    bulls = bull_names(s)
+    rows = [{
+        "id": a.id, "inv_no": a.inv_no, "inzh": a.inzh, "name": a.name, "sex": a.sex, "breed": a.breed,
+        "birth_date": a.birth_date, "group": group_name(a.group_code), "status": a.status,
+        "status_label": r.STATUS_LABELS.get(a.status, a.status), "sire": bulls.get(a.sire_code),
+        "exit_date": a.exit_date, "tenure": sorted(set(tenure.get(a.id, [])) | ({a.inv_no} if a.inv_no else set())),
+    } for a in s.scalars(select(m.Animal))]
+    res = match(rows, text)
+    ids = [x["id"] for x in res["items"]]
+    if ids:
+        today = as_of(s)
+        stop = set(s.scalars(select(m.Treatment.animal_id).where(
+            m.Treatment.animal_id.in_(ids), m.Treatment.milk_release_date > today)))
+        herd = load_active(s)
+        issues = set(s.scalars(select(m.DataIssue.animal_id).where(
+            m.DataIssue.animal_id.in_(ids), m.DataIssue.status == "open", m.DataIssue.severity != "info")))
+        for x in res["items"]:
+            w = []
+            if x["id"] in stop:
+                w.append("Стоп-лист: молоко не сдавать")
+            c = herd.get(x["id"])
+            if c is not None and c.positives:
+                w.append("Лейкоз: РИД+ без подтверждения")
+            if x["id"] in issues:
+                w.append("Есть вопросы к данным")
+            x["warnings"] = w
+    return res

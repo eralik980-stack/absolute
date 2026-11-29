@@ -252,7 +252,7 @@ function Repro({ p }: { p: PassportData }) {
       {p.animal.sex !== "M" && p.animal.status === "active" && (
         <section className="panel panel-pad">
           <div className="faint">Состояние на {fmtDate(p.as_of)}</div>
-          <div style={{ marginTop: 6 }}><span className={`pill ${st.tone}`} style={{ fontSize: 15, padding: "3px 12px" }}>{st.label}</span></div>
+          <div style={{ marginTop: 6 }}><span className={`pill ${st.tone}`} style={{ fontSize: 16.5, padding: "3px 12px" }}>{st.label}</span></div>
           <dl className="dl" style={{ marginTop: 14 }}>
             {r.since && (<><dt>{r.state === "pregnant" ? "Осеменение" : "С даты"}</dt><dd>{fmtDate(r.since)}{r.bull ? ` · ${r.bull}` : ""}</dd></>)}
             {r.days_pregnant != null && (<><dt>Дней стельности</dt><dd>{r.days_pregnant}</dd></>)}

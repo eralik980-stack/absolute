@@ -135,77 +135,10 @@ export function Remark({ level, children }: { level: string; children: ReactNode
   );
 }
 
-// ---------- appearance: three palettes, sharp or square corners ----------
-export const PALETTES = [
-  { key: "mono", name: "Чёрно-белая", chips: ["#ffffff", "#000000", "#ffffff"] },
-  { key: "linen", name: "Тёмная", chips: ["#171615", "#22201e", "#dacdb5"] },
-  { key: "milk", name: "Светлая", chips: ["#f3f2ee", "#ffffff", "#2f6b45"] },
-] as const;
-type Look = { palette: string; corners: string };
-const LOOK_KEY = "boviid.look";
-
-export function readLook(): Look {
-  try {
-    const l = { palette: "mono", corners: "sharp", ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}") };
-    return ["mono", "linen", "milk"].includes(l.palette) ? l : { ...l, palette: "mono" };
-  } catch {
-    return { palette: "mono", corners: "sharp" };
-  }
-}
-export function applyLook(l: Look) {
+// ---------- appearance: black and white, square corners — one look, no switch ----------
+export function applyLook() {
   const r = document.documentElement;
-  r.dataset.palette = l.palette;
-  if (l.corners === "square") r.dataset.corners = "square";
-  else delete r.dataset.corners;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(r).getPropertyValue("--ground").trim());
-  try {
-    localStorage.setItem(LOOK_KEY, JSON.stringify(l));
-  } catch {
-    /* storage may be unavailable */
-  }
-}
-
-export function LookSwitch() {
-  const [look, setLook] = useState<Look>(readLook);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !(e.target as HTMLElement).closest(".look")) setOpen(false);
-    };
-    window.addEventListener("mousedown", close);
-    window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("mousedown", close);
-      window.removeEventListener("keydown", close);
-    };
-  }, [open]);
-  const set = (patch: Partial<Look>) => {
-    const next = { ...look, ...patch };
-    setLook(next);
-    applyLook(next);
-  };
-  return (
-    <div className="look">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}><span className="sw" aria-hidden />Вид</button>
-      {open && (
-        <div className="look-pop" role="dialog" aria-label="Вид интерфейса">
-          <h4>Палитра</h4>
-          <div className="opts">
-            {PALETTES.map((p) => (
-              <button key={p.key} type="button" className="opt" aria-pressed={look.palette === p.key} onClick={() => set({ palette: p.key })}>
-                <span className="chips" aria-hidden>{p.chips.map((c) => <i key={c} style={{ background: c }} />)}</span>
-                {p.name}
-              </button>
-            ))}
-          </div>
-          <h4 style={{ marginTop: 12 }}>Углы</h4>
-          <div className="row2" style={{ marginTop: 0 }}>
-            <button type="button" aria-pressed={look.corners !== "square"} onClick={() => set({ corners: "sharp" })}>Острые</button>
-            <button type="button" aria-pressed={look.corners === "square"} onClick={() => set({ corners: "square" })}>Квадратные</button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
+  r.dataset.palette = "mono";
+  r.dataset.corners = "square";
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", "#ffffff");
 }

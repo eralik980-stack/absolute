@@ -67,7 +67,7 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.22;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.setAttribute("aria-label", "3D-модель. Перетащите, чтобы повернуть; колесо или щипок — приблизить.");
@@ -116,7 +116,12 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   spot.shadow.bias = -0.0004;
   spot.shadow.radius = 6;
   scene.add(spot, spot.target);
-  scene.add(new THREE.HemisphereLight(0xfff8ee, room, 0.22));
+  scene.add(new THREE.HemisphereLight(0xfff8ee, room, 0.55));
+  // a soft light from the viewer's side: the animal reads clearly from any angle, not only up close
+  const fill = new THREE.DirectionalLight(0xfff6ec, 1.5);
+  fill.position.set(0.6, 0.9, 0);
+  fill.target.position.set(0, -0.2, -1);
+  camera.add(fill, fill.target);
   const rim = new THREE.DirectionalLight(0xc9d6ff, 0.6);
   rim.position.set(-4, 3, -5);
   scene.add(rim);

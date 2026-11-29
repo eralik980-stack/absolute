@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { fmtDate } from "../api";
 import CowStage from "../components/CowStage";
-import { Logo, LookSwitch } from "../components/ui";
+import { Logo } from "../components/ui";
 import type { Meta } from "../components/ui";
 
 /** Front page: the name in the fog, the animal in the light, one way in. No slogans. */
@@ -11,8 +11,7 @@ export default function Landing({ meta }: { meta: Meta | null }) {
       <header className="land2-top">
         <Logo />
         <div className="row" style={{ gap: 10 }}>
-          <LookSwitch />
-          <Link to="/vhod" className="btn">Войти в систему</Link>
+            <Link to="/vhod" className="btn">Войти в систему</Link>
         </div>
       </header>
 

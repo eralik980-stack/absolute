@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { api, fmtDate, storedUser, storeUser, type User } from "./api";
-import { Logo, LookSwitch, SessionCtx, useApi, useSession, type Meta } from "./components/ui";
+import { Logo, SessionCtx, useApi, useSession, type Meta } from "./components/ui";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Workspace from "./pages/Workspace";
@@ -14,6 +14,7 @@ import StopList from "./pages/StopList";
 import DataQuality from "./pages/DataQuality";
 import Analytics from "./pages/Analytics";
 import Campaign from "./pages/Campaign";
+import Scan from "./pages/Scan";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(storedUser());
@@ -95,6 +96,7 @@ function Page() {
         <Route path="/data" element={<DataQuality />} />
         <Route path="/analytics" element={<Analytics />} />
         <Route path="/campaign" element={<Campaign />} />
+        <Route path="/scan" element={<Scan />} />
         <Route path="*" element={<div className="empty">Такой страницы нет. <a href="/">К поиску</a></div>} />
       </Routes>
     </main>
@@ -129,7 +131,6 @@ function Top() {
       <div className="who">
         <span className="avatar" aria-hidden>{initials}</span>
         <span className="who-name"><b>{user?.surname ?? user?.name}</b><br />{user?.role_label}{meta ? ` · данные на ${fmtDate(meta.as_of)}` : ""}</span>
-        <LookSwitch />
         <button onClick={() => { signOut(); nav("/"); }}>Выйти</button>
       </div>
     </header>

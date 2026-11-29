@@ -130,7 +130,13 @@ export default function Workspace() {
             {["Гроза", "1027", "KZT160114935"].map((x) => (
               <button key={x} className="btn sm ghost" onClick={() => { setQ(x); input.current?.focus(); }}>{x}</button>
             ))}
-            <span style={{ marginLeft: "auto" }}><VoiceButton /></span>
+            <span className="row" style={{ marginLeft: "auto", gap: 8 }}>
+              <Link to="/scan" className="btn primary">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+                Скан бирки
+              </Link>
+              <VoiceButton />
+            </span>
           </div>
         )}
       </section>

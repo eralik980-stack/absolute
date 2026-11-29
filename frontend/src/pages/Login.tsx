@@ -38,7 +38,7 @@ export default function Login() {
                 aria-invalid={touched && clean.length < 2} />
             </label>
             <div className="field" role="radiogroup" aria-label="Должность">
-              <span style={{ fontSize: 13, fontWeight: 500, color: "var(--ink-2)" }}>Должность</span>
+              <span style={{ fontSize: 14.5, fontWeight: 500, color: "var(--ink-2)" }}>Должность</span>
               <div className="roles">
                 {meta.users.map((u) => (
                   <button type="button" key={u.key} role="radio" aria-checked={role === u.key} className="role" onClick={() => setRole(u.key)}>

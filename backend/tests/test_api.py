@@ -120,3 +120,18 @@ def test_surname_is_a_label_not_a_permission(client):
     assert r.status_code in (403, 422)
     me = client.get("/api/me", headers={"X-User": "vet", "X-User-Name": quote("Иванова")}).json()
     assert me["name"] == "Иванова" and me["role"] == "vet"
+
+
+def test_tag_scan_finds_the_cow_despite_a_misread_digit(client):
+    from app.services.tagmatch import tokens
+    a = client.get("/api/animals?q=KZT160114935&status=all").json()["items"][0]
+    assert a["inzh"] == "KZT160114935"
+    # exact read, the way a tag is printed: country prefix, big last digits, full number below
+    r = client.get("/api/animals/by-tag", params={"text": "KZ\n14935\nKZT160114935"}).json()
+    assert r["sure"] and r["items"][0]["id"] == a["id"]
+    # one digit worn off and one read as a letter: still the same cow, marked as misread
+    r = client.get("/api/animals/by-tag", params={"text": "KZT 16O1 4935"}).json()
+    assert r["items"][0]["id"] == a["id"] and r["items"][0]["match"]["misread"] >= 1
+    # noise finds nothing rather than a wrong cow
+    assert client.get("/api/animals/by-tag", params={"text": "ABC"}).json()["items"] == []
+    assert tokens("KZT 160 114 935") == ["160114935"]  # a number printed in groups reads as one

@@ -130,6 +130,12 @@ def animals(q: str | None = None, group: str | None = None, status: str | None =
     return herd_svc.search(s, q, group, status if status != "all" else None, sex, flag, offset, limit)
 
 
+@app.get("/api/animals/by-tag")
+def by_tag(text: str = Query(..., max_length=2000), s: Session = DB):
+    """Tag scan: the text read off an ear tag photo (OCR runs on the phone) → the animals it fits."""
+    return herd_svc.tag_match(s, text)
+
+
 @app.get("/api/animals/{animal_id}")
 def passport(animal_id: int, s: Session = DB):
     p = build_passport(s, animal_id)

@@ -20,6 +20,8 @@ export type StageOptions = {
   tagLines: { inv: string; inzh: string };
   reducedMotion: boolean;
   calibrate?: boolean;
+  /** landing: open straight on the head and the tag, drag within a small range, slow idle drift */
+  hero?: boolean;
   onState?: (s: StageState) => void;
   onTag?: (focused: boolean) => void;
   onCalib?: (at: number[]) => void;
@@ -124,6 +126,7 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   const anim: { from?: { pos: THREE.Vector3; target: THREE.Vector3 }; to?: { pos: THREE.Vector3; target: THREE.Vector3 }; t: number; speed: number } = { t: 1, speed: 1.25 };
   let focused = false;
   let touched = false;
+  let heroBase: { az: number; target: THREE.Vector3; d: number } | null = null;
   controls.addEventListener("start", () => (touched = true));
 
   function frame() {
@@ -273,6 +276,27 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
       mountTag(new THREE.Vector3(box.min.x + f[0] * size.x, box.min.y + f[1] * size.y, box.min.z + f[2] * size.z), out, false);
 
       frame();
+      if (o.hero) {
+        // the head and the tag, framed from the front; the visitor can turn it a little
+        const dir = tagFacing.clone().add(new THREE.Vector3(0.1, 0.2, 0.25)).normalize();
+        const target = tagPoint.clone().addScaledVector(tagFacing, -0.28).add(new THREE.Vector3(0, -0.1, 0));
+        const d = 1.9 / Math.min(1, Math.max(0.6, camera.aspect));
+        camera.position.copy(target).addScaledVector(dir, d);
+        controls.target.copy(target);
+        controls.update();
+        const az = controls.getAzimuthalAngle(), pol = controls.getPolarAngle();
+        controls.minAzimuthAngle = az - 0.75;
+        controls.maxAzimuthAngle = az + 0.75;
+        controls.minPolarAngle = Math.max(0.6, pol - 0.35);
+        controls.maxPolarAngle = Math.min(Math.PI / 2 - 0.05, pol + 0.22);
+        controls.minDistance = d * 0.55;
+        controls.maxDistance = d * 1.8;
+        heroBase = { az, target: target.clone(), d };
+        keyTarget = 0.12;
+        hotspot.style.display = "none";
+        o.onState?.("model");
+        return;
+      }
       // arrival: the camera settles into the start view from a wider, turned position
       if (!o.reducedMotion) {
         const start = home.pos.clone().sub(home.target).applyAxisAngle(up, -0.45).multiplyScalar(1.35).add(home.target);
@@ -294,7 +318,7 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     if (!o.calibrate) {
-      if (earTag && ray.intersectObject(earTag.group, true).length) {
+      if (earTag && !o.hero && ray.intersectObject(earTag.group, true).length) {
         if (focused) reset();
         else focusTag();
       }
@@ -340,6 +364,14 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
       controls.target.lerpVectors(anim.from.target, anim.to.target, k);
     }
     key.intensity += (keyTarget - key.intensity) * Math.min(1, dt * (o.reducedMotion ? 60 : 3));
+    // landing: a slow sway until the visitor takes over
+    if (heroBase && !touched && !o.reducedMotion) {
+      const t = performance.now() / 1000;
+      const off = new THREE.Vector3().subVectors(camera.position, controls.target);
+      const sph = new THREE.Spherical().setFromVector3(off);
+      sph.theta = heroBase.az + Math.sin(t * 0.22) * 0.35;
+      camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(sph));
+    }
     controls.update();
     renderer.render(scene, camera);
 

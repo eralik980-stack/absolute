@@ -110,23 +110,12 @@ export function Figure({ value, label, tone, to }: { value: ReactNode; label: st
 }
 
 // ---------- brand ----------
-export const TAG_PATH = "M22 20V12a12 12 0 0 1 24 0v8c4 4 22 6 22 16l-2 38q0 12-12 12H14Q2 86 2 74L0 36c0-10 18-12 22-16zM34 7.8a4.2 4.2 0 1 0 0 8.4a4.2 4.2 0 1 0 0-8.4z";
-
-export function Mark({ size = 26 }: { size?: number }) {
-  // the ear tag itself: the product's one recognisable object
-  return (
-    <svg width={size} height={(size * 86) / 68} viewBox="0 0 68 86" aria-hidden>
-      <path d={TAG_PATH} style={{ fill: "var(--accent)" }} fillRule="evenodd" />
-      <text x="34" y="66" textAnchor="middle" fontFamily="Unbounded Variable, system-ui, sans-serif" fontWeight="600" fontSize="21" style={{ fill: "var(--accent-ink)" }}>ID</text>
-    </svg>
-  );
-}
-
 export function Logo({ to = "/" }: { to?: string }) {
+  // a wordmark, set in the heading face; no badge
   return (
     <Link to={to} className="brand" aria-label="BoviID — на главную">
-      <Mark />
-      <span>BoviID<small>паспорт стада</small></span>
+      <span className="wm">Bovi<em>ID</em></span>
+      <small>паспорт стада</small>
     </Link>
   );
 }

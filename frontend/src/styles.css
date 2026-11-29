@@ -1,8 +1,8 @@
 /* BoviID — warm dark («Тёмная», default) or milk-white («Светлая»).
-   Type from the ui-ux-pro-max font set (Cyrillic): Unbounded — wide, stamped figures like the print on an
-   ear tag — for numbers, names and codes; Onest — calm and readable — for everything else. */
+   Type: Wix Madefor Display 500–600 for headings, names and large figures; Onest 400–500 for text,
+   labels and codes. Tabular figures only where numbers line up in columns. */
 @import "@fontsource-variable/onest/index.css";
-@import "@fontsource-variable/unbounded/index.css";
+@import "@fontsource-variable/wix-madefor-display/index.css";
 
 :root {
   --ground: #151a1d;
@@ -29,8 +29,8 @@
   --info: #a3bccb;
   --info-bg: rgba(163, 188, 203, .12);
   --font: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display: "Unbounded Variable", "Onest Variable", system-ui, sans-serif;
-  --mono: "Unbounded Variable", ui-monospace, Consolas, monospace;
+  --display: "Wix Madefor Display Variable", "Onest Variable", system-ui, sans-serif;
+  --mono: "Onest Variable", system-ui, sans-serif;
   color-scheme: dark;
 
   --r: 3px;      /* corners: sharp by default, square with data-corners="square" */
@@ -68,7 +68,6 @@ body {
   background: var(--ground);
   color: var(--ink);
   font: 15px/1.55 var(--font);
-  font-feature-settings: "tnum" 1, "lnum" 1;
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -81,7 +80,7 @@ body {
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
-h1, h2, h3 { margin: 0; line-height: 1.12; font-weight: 600; }
+h1, h2, h3 { margin: 0; line-height: 1.12; font-weight: 600; font-family: var(--display); }
 h1 { font-size: 26px; letter-spacing: -0.02em; }
 h2 { font-size: 19px; letter-spacing: -0.012em; }
 h3 { font-size: 16px; }
@@ -100,8 +99,10 @@ p { margin: 0; }
   background: var(--glass); backdrop-filter: saturate(160%) blur(18px); -webkit-backdrop-filter: saturate(160%) blur(18px);
   border-bottom: 1px solid var(--line-2);
 }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 600; font-size: 16px; text-decoration: none; letter-spacing: -0.01em; white-space: nowrap; }
-.brand small { display: block; font-weight: 400; font-size: 11.5px; color: var(--ink-3); letter-spacing: 0; }
+.brand { display: flex; flex-direction: column; justify-content: center; gap: 0; font-family: var(--display); font-weight: 600; font-size: 16px; text-decoration: none; letter-spacing: -0.01em; white-space: nowrap; }
+.brand small { display: block; font-weight: 400; font-size: 11px; color: var(--ink-3); letter-spacing: .01em; line-height: 1.2; }
+.brand .wm { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.05; }
+.brand .wm em { font-style: normal; color: var(--accent); }
 .nav { display: flex; gap: 2px; align-items: center; min-width: 0; }
 .nav a {
   text-decoration: none; padding: 7px 12px; border-radius: var(--r); color: var(--ink-2); font-size: 14px;
@@ -111,7 +112,7 @@ p { margin: 0; }
 .nav .ico { display: none; }
 .nav a:hover { color: var(--ink); background: var(--paper-2); }
 .nav a.active { color: var(--ink); background: var(--paper-3); }
-.nav .count { font-size: 11px; background: var(--stop); color: #1a0806; border-radius: var(--r); padding: 0 6px; font-weight: 700; line-height: 17px; }
+.nav .count { font-size: 11px; background: var(--stop); color: #1a0806; border-radius: var(--r); padding: 0 6px; font-weight: 600; line-height: 17px; }
 .lbl-short { display: none; }
 .top-search { margin-left: auto; position: relative; }
 .top-search input { width: 240px; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r); padding: 7px 14px 7px 34px; font-size: 14px; transition: width .3s var(--ease), border-color .2s; }
@@ -260,7 +261,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
   radial-gradient(1200px 600px at 70% -10%, var(--accent-soft), transparent 60%), var(--ground); }
 .land-top { display: flex; align-items: center; justify-content: space-between; padding: 22px clamp(20px, 5vw, 64px); }
 .land-hero { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(24px, 5vw, 80px); align-items: center; padding: 24px clamp(20px, 5vw, 64px) 56px; max-width: 1400px; margin: 0 auto; width: 100%; }
-.land h1 { font-size: clamp(34px, 4.2vw, 58px); line-height: 1.06; letter-spacing: -0.025em; font-weight: 600; max-width: 16ch; text-wrap: balance; }
+.land h1 { font-size: clamp(34px, 4.2vw, 58px); line-height: 1.06; letter-spacing: -0.025em; font-weight: 500; max-width: 16ch; text-wrap: balance; }
 .land-lead { margin-top: 22px; font-size: clamp(16px, 1.4vw, 19px); color: var(--ink-2); max-width: 44ch; line-height: 1.55; }
 .land-cta { margin-top: 34px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .land-facts { margin-top: 52px; display: flex; gap: 36px; flex-wrap: wrap; color: var(--ink-3); font-size: 13.5px; max-width: 560px; }
@@ -272,14 +273,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rise.d1 { animation-delay: .08s; } .rise.d2 { animation-delay: .16s; } .rise.d3 { animation-delay: .24s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 
-/* the hanging tag visual (used until a farm render is added) */
-.hang { position: absolute; inset: 0; display: grid; place-items: center;
-  background: radial-gradient(48% 60% at 50% 34%, rgba(255, 244, 214, .13), transparent 70%),
-              radial-gradient(70% 22% at 50% 92%, rgba(255, 244, 214, .07), transparent 70%); }
-.hang .cord { position: absolute; top: 0; left: 50%; width: 2px; height: 22%; background: linear-gradient(#000, #3b3d41); }
-.hang .big { width: clamp(150px, 15vw, 220px); height: auto; transform-origin: 50% -30%; animation: sway 7s ease-in-out infinite; filter: drop-shadow(0 30px 40px rgba(0, 0, 0, .55)); }
-.hang .floor { position: absolute; left: 10%; right: 10%; bottom: 13%; height: 18px; border-radius: 50%; background: radial-gradient(closest-side, rgba(0, 0, 0, .65), transparent); filter: blur(4px); }
-@keyframes sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 
 /* =================================================================== */
 /* sign-in                                                             */
@@ -515,12 +508,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 }
 
 /* the 3D room is always dark: overlays inside it use dark-room tokens whatever the palette */
-.pp-stage {
+.pp-stage, .land-visual {
   --ink: #f0f3f0; --ink-2: #b6bfba; --ink-3: #8a948f; --line: #333d42; --line-2: #2a3236;
   --paper: #20272b; --paper-2: #262e33; --paper-3: #2f383d; color: var(--ink); color-scheme: dark;
 }
-:root[data-palette="milk"] .pp-stage { --accent: #9fcfa9; --accent-ink: #0f2016; }
-:root[data-palette="linen"] .pp-stage { --line: #3a3632; --paper: #22201e; --paper-2: #292724; --paper-3: #33302c; --ink: #f2efea; --ink-2: #bdb7ae; --ink-3: #8f8980; }
+:root[data-palette="milk"] .pp-stage, :root[data-palette="milk"] .land-visual { --accent: #9fcfa9; --accent-ink: #0f2016; }
+:root[data-palette="linen"] .pp-stage, :root[data-palette="linen"] .land-visual { --line: #3a3632; --paper: #22201e; --paper-2: #292724; --paper-3: #33302c; --ink: #f2efea; --ink-2: #bdb7ae; --ink-3: #8f8980; }
 
 /* appearance switcher */
 .look { position: relative; }
@@ -540,14 +533,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .look-pop .row2 button:first-child { border-radius: 3px; }
 .look-pop .row2 button:last-child { border-radius: 0; }
 
-/* figures, names and codes: Unbounded */
-.pp-name, .ov-fig b, .figure b, .mc-sum b, .mc-tip b, .gbar .n, .tag, .inzh, .tagcard .v, .brand span, .hang text {
-  font-family: var(--display);
-}
+/* names and large figures: Wix Madefor Display; codes and columns: Onest with tabular figures */
+.pp-name, .ov-fig b, .figure b, .mc-sum b, .mc-tip b, .brand, .land h1, .signin-card h1 { font-family: var(--display); }
 .pp-name { font-weight: 600; letter-spacing: -0.02em; }
-.ov-fig b, .figure b { font-weight: 600; letter-spacing: -0.03em; }
-.inzh, .tagcard .v { font-weight: 500; letter-spacing: 0; }
-.inzh { font-size: 11.5px; }
-.tagcard .v { font-size: 17px; }
+.ov-fig b, .figure b { font-weight: 600; letter-spacing: -0.02em; }
+.inzh, .tagcard .v { font-family: var(--font); font-weight: 500; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.inzh { font-size: 12.5px; }
+.tagcard .v { font-size: 18px; }
+td, th, .gbar .n, .num, .timeline .when, .mc-fig text, .dl dd, .tag { font-variant-numeric: tabular-nums; }
 .gbar .n, .mc-sum b { font-weight: 600; }
 .brand small { font-family: var(--font); }
+
+.land-visual { background: var(--stage); }
+.stage-hint { position: absolute; left: 18px; top: 16px; margin: 0; font-size: 12.5px; color: var(--ink-2); pointer-events: none; }

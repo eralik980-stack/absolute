@@ -1,14 +1,12 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { fmtDate } from "../api";
-import { Logo, LookSwitch, TAG_PATH } from "../components/ui";
+import { Logo, LookSwitch } from "../components/ui";
+import CowStage from "../components/CowStage";
 import type { Meta } from "../components/ui";
 
-const VISUAL = `${import.meta.env.BASE_URL}media/farm.webp`;
 
 /** Public front page: one headline, one picture, one way in. */
 export default function Landing({ meta }: { meta: Meta | null }) {
-  const [photo, setPhoto] = useState(true);
   return (
     <div className="land">
       <header className="land-top">
@@ -36,23 +34,9 @@ export default function Landing({ meta }: { meta: Meta | null }) {
           </div>
         </div>
 
-        <div className="land-visual rise d1" aria-hidden={!photo}>
-          {photo ? (
-            <img src={VISUAL} alt="Молочный комплекс" onError={() => setPhoto(false)} />
-          ) : (
-            <div className="hang">
-              <span className="cord" />
-              <svg className="big" viewBox="0 0 68 86" role="img" aria-label="Ушная бирка KZT160114935">
-                <path d={TAG_PATH} style={{ fill: "var(--accent)" }} fillRule="evenodd" />
-                <g fontFamily="Unbounded Variable, system-ui, sans-serif" style={{ fill: "var(--accent-ink)" }} textAnchor="middle">
-                  <text x="34" y="44" fontSize="4.6" fontWeight="600">KZ</text>
-                  <text x="34" y="62" fontSize="13.5" fontWeight="700">14935</text>
-                  <text x="34" y="72" fontSize="4.3" fontWeight="500">KZT160114935</text>
-                </g>
-              </svg>
-              <span className="floor" />
-            </div>
-          )}
+        <div className="land-visual rise d1">
+          {/* the product's own 3D: the head and the ear tag of Гроза, KZT160114935 */}
+          <CowStage hero inv={1261} inzh="KZT160114935" latest={null} />
         </div>
       </main>
 

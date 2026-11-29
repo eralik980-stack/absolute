@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Loading, Mark, useSession } from "../components/ui";
+import { Loading, Logo, useSession } from "../components/ui";
 
 /** Demo sign-in: surname + role. The surname labels the audit log; the server checks the role. */
 export default function Login() {
@@ -24,7 +24,7 @@ export default function Login() {
   return (
     <div className="signin">
       <div className="signin-card rise">
-        <Link to="/" aria-label="На главную" style={{ display: "inline-block" }}><Mark size={40} /></Link>
+        <Logo />
         <h1 style={{ marginTop: 22 }}>Вход сотрудника</h1>
         <p className="muted" style={{ marginTop: 8 }}>Укажите фамилию и должность — от неё зависит, какие записи вы сможете вносить.</p>
         {!meta ? (

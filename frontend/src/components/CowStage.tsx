@@ -5,6 +5,7 @@ import type { Stage, StageState } from "../stage/createStage";
 type Rec = { date: string; title: string; detail: string | null; source: { sheet: string; row: number | null; method: string; by?: string } | null };
 
 type Props = {
+  hero?: boolean;
   inv: number | null;
   inzh: string | null;
   latest: Rec | null;
@@ -14,9 +15,10 @@ type Props = {
 const MODEL = `${import.meta.env.BASE_URL}models/${import.meta.env.VITE_STATIC === "1" ? "cow.model.json" : "cow.glb"}`;
 const CONFIG = `${import.meta.env.BASE_URL}models/cow.json`;
 const POSTER = `${import.meta.env.BASE_URL}models/cow-poster.jpg`;
+const HERO_POSTER = `${import.meta.env.BASE_URL}models/cow-hero.jpg`;
 
 /** Left half of the passport: the animal in a dark room under one light, with the ear tag you can zoom to. */
-export default function CowStage({ inv, inzh, latest }: Props) {
+export default function CowStage({ hero = false, inv, inzh, latest }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const [state, setState] = useState<StageState>("loading");
@@ -38,6 +40,7 @@ export default function CowStage({ inv, inzh, latest }: Props) {
         tagLines: { inv: inv ? String(inv) : "—", inzh: inzh ?? "без ИНЖ" },
         reducedMotion: reduced,
         calibrate,
+        hero,
         onState: setState,
         onTag: setFocused,
         onCalib: setCalib,
@@ -59,7 +62,7 @@ export default function CowStage({ inv, inzh, latest }: Props) {
   return (
     <>
       {/* a still of the same scene shows at once; the live 3D fades in over it */}
-      <img className={`stage-poster ${state === "model" ? "gone" : ""}`} src={POSTER} alt="" aria-hidden
+      <img className={`stage-poster ${state === "model" ? "gone" : ""}`} src={hero ? HERO_POSTER : POSTER} alt="" aria-hidden
         onError={(e) => ((e.target as HTMLImageElement).style.display = "none")} />
       <div ref={box} className={`stage ${state === "model" ? "ready" : ""}`} />
       {state === "loading" && <div className="stage-load" role="status"><span />Загружаем 3D-модель</div>}
@@ -72,7 +75,7 @@ export default function CowStage({ inv, inzh, latest }: Props) {
       {state === "no-webgl" && <p className="stage-msg">Браузер не показывает 3D. Данные паспорта справа доступны полностью.</p>}
       {calibrate && <div className="calib">{calib ? `tag: [${calib.join(", ")}] — сохранено, вставьте в cow.json` : "Разметка: кликните по уху с биркой"}</div>}
 
-      {focused && (
+      {!hero && focused && (
         <div className="tagcard" role="dialog" aria-label="Ушная бирка">
           <div className="k">ИНЖ — индивидуальный номер животного</div>
           <div className="v">{inzh ?? "Нет записи"}</div>
@@ -96,25 +99,29 @@ export default function CowStage({ inv, inzh, latest }: Props) {
         </div>
       )}
 
+      {hero ? (
+        state === "model" && <p className="stage-hint">Потяните, чтобы повернуть</p>
+      ) : (
       <div className="stage-ui">
-        <p className="stage-note">
-          {state === "model" && "Иллюстрация: одна 3D-модель для всех животных. Номера на бирке — этого животного."}
-        </p>
-        {state === "model" && (
-          <div className="stage-ctl">
-            {focused ? (
-              <button className="btn sm" onClick={() => stage.current?.reset()}>Общий вид</button>
-            ) : (
-              <button className="btn sm" onClick={() => stage.current?.focusTag()}>Бирка</button>
-            )}
-            {!focused && (
-              <button className="btn sm" aria-label="Сбросить вид" title="Сбросить вид" onClick={() => stage.current?.reset()}>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+          <p className="stage-note">
+            {state === "model" && "Иллюстрация: одна 3D-модель для всех животных. Номера на бирке — этого животного."}
+          </p>
+          {state === "model" && (
+            <div className="stage-ctl">
+              {focused ? (
+                <button className="btn sm" onClick={() => stage.current?.reset()}>Общий вид</button>
+              ) : (
+                <button className="btn sm" onClick={() => stage.current?.focusTag()}>Бирка</button>
+              )}
+              {!focused && (
+                <button className="btn sm" aria-label="Сбросить вид" title="Сбросить вид" onClick={() => stage.current?.reset()}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" /></svg>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 }

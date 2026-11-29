@@ -1,4 +1,5 @@
 // Thin API client. The demo signs in by role: the role key travels in X-User.
+import { DEMO, demoRequest } from "./demo";
 
 export type User = { key: string; name: string; role: string; role_label: string; duties: string; can: string[] };
 
@@ -29,6 +30,14 @@ export class ApiError extends Error {
 }
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  if (DEMO) {
+    try {
+      return (await demoRequest(method, url, body, storedUser()?.key)) as T;
+    } catch (e) {
+      const err = e as { status?: number; message: string };
+      throw new ApiError(err.status ?? 500, err.message);
+    }
+  }
   const headers: Record<string, string> = {};
   const u = storedUser();
   if (u) headers["X-User"] = u.key;

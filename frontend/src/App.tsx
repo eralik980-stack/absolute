@@ -12,6 +12,7 @@ import StopList from "./pages/StopList";
 import DataQuality from "./pages/DataQuality";
 import Analytics from "./pages/Analytics";
 import Campaign from "./pages/Campaign";
+import { DEMO } from "./demo";
 
 export default function App() {
   const [user, setUser] = useState<User | null>(storedUser());
@@ -49,6 +50,12 @@ export default function App() {
 
   return (
     <SessionCtx.Provider value={session}>
+      {DEMO && (
+        <div className="demo-bar" role="note">
+          Демо-снимок данных · внесённые записи не сохраняются · полный код и запуск с базой:{" "}
+          <a href="https://github.com/eralik980-stack/absolute" target="_blank" rel="noreferrer">github.com/eralik980-stack/absolute</a>
+        </div>
+      )}
       {!user ? (
         <Login />
       ) : printOnly ? (

@@ -247,3 +247,6 @@ label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; }
   .dl dd { overflow-wrap: anywhere; }
   .btn { white-space: normal; text-align: center; justify-content: center; }
 }
+
+.demo-bar { background: #1f3d2b; color: #f3f7f2; font-size: 13px; line-height: 1.4; padding: 6px 16px; text-align: center; }
+.demo-bar a { color: #cfe9c8; text-decoration: underline; }

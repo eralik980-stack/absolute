@@ -599,7 +599,11 @@ td, th, .gbar .n, .num, .timeline .when, .mc-fig text, .dl dd, .tag { font-varia
 .nav a.active { background: #000; color: #fff; }
 .nav a.active .count { background: #fff; color: #000; }
 .hit[aria-selected="true"], .hit:hover { background: #000; color: #fff; }
-.hit[aria-selected="true"] *, .hit:hover * { color: #fff !important; border-color: #fff !important; }
+.hit[aria-selected="true"] .sub, .hit:hover .sub, .hit[aria-selected="true"] .none, .hit:hover .none { color: #fff; }
+/* chips inside a highlighted row flip to white, so the number and the ИНЖ stay readable */
+.hit[aria-selected="true"] .tag, .hit:hover .tag, .scan-row:hover .tag { background: #fff; color: #000; box-shadow: none; }
+.hit[aria-selected="true"] .inzh, .hit:hover .inzh, .scan-row:hover .inzh { background: #000; color: #fff; border-color: #fff; }
+.hit[aria-selected="true"] .pill, .hit:hover .pill { color: #fff; border-color: #fff; }
 .tabs button[aria-selected="true"] { border-bottom-width: 3px; }
 @media (max-width: 900px) {
   .nav a.active { background: none; color: #000; box-shadow: inset 0 3px 0 #000; font-weight: 600; }
@@ -655,7 +659,7 @@ mark { background: #000; color: #fff; padding: 0 1px; }
 .scan-list { list-style: none; margin: 0; padding: 0; display: grid; }
 .scan-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 4px; border-top: 1px solid #000; text-decoration: none; }
 .scan-row:hover { background: #000; color: #fff; }
-.scan-row:hover * { color: #fff !important; }
+.scan-row:hover .faint { color: #fff; }
 .scan-row:hover mark { background: #fff; color: #000 !important; }
 @media (max-width: 860px) {
   .scan-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'shot' 'out' 'ex'; gap: 24px; }

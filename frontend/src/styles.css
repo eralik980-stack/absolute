@@ -665,3 +665,17 @@ mark { background: #000; color: #fff; padding: 0 1px; }
   .scan-row > :last-child { grid-column: 2; }
 }
 @media (prefers-reduced-motion: reduce) { .scan-line, .scan-steps li.now::before { animation: none; } }
+
+/* ---------- per-year bars (analytics) ---------- */
+.yb { margin: 4px 0 0; display: grid; gap: 10px; }
+.yb figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; font-size: 15px; }
+.yb figcaption span { font-size: 15px; }
+.yb-plot, .yb-axis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: clamp(8px, 2vw, 24px); }
+.yb-plot { height: 200px; align-items: end; border-bottom: 2px solid #000; }
+.yb-col { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 6px; }
+.yb-val { text-align: center; font-family: var(--display); font-weight: 600; font-size: clamp(18px, 2.4vw, 26px); line-height: 1; }
+.yb-col i { display: block; background: #000; min-height: 2px; }
+.yb-col i.partial { background: repeating-linear-gradient(135deg, #000 0 6px, #fff 6px 9px); box-shadow: inset 0 0 0 2px #000; }
+.yb-axis > div { display: grid; text-align: center; gap: 0; }
+.yb-axis b { font-size: 16px; margin-bottom: 2px; }
+.yb-axis span { font-size: 14px; }

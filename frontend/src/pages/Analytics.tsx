@@ -36,13 +36,49 @@ function Bars({ rows, overall, label }: { rows: Rate[]; overall?: number; label:
   );
 }
 
+/** Cases per year, compared fairly: the bar is the monthly rate, so a year still in progress is not under-counted. */
+function YearBars({ byYear, asOf }: { byYear: Record<string, number>; asOf: string }) {
+  const lastYear = asOf.slice(0, 4);
+  const lastMonths = +asOf.slice(5, 7);
+  const rows = Object.entries(byYear).map(([y, n]) => {
+    const months = y === lastYear ? lastMonths : 12;
+    return { y, n, months, perMonth: n / months, partial: months < 12 };
+  });
+  const max = Math.max(...rows.map((r) => r.perMonth));
+  const first = rows[0], last = rows[rows.length - 1];
+  const growth = first && last ? last.perMonth / first.perMonth : null;
+  return (
+    <figure className="yb">
+      <figcaption>
+        <b>Случаев в среднем за месяц</b>
+        {growth && growth > 1.2 && <span>в {growth.toLocaleString("ru-RU", { maximumFractionDigits: 1 })} раза больше, чем в {first.y}</span>}
+      </figcaption>
+      <div className="yb-plot" style={{ ["--n" as string]: rows.length }}>
+        {rows.map((r) => (
+          <div key={r.y} className="yb-col">
+            <span className="yb-val num">{r.perMonth.toLocaleString("ru-RU", { maximumFractionDigits: 1 })}</span>
+            <i className={r.partial ? "partial" : ""} style={{ height: `${(r.perMonth / max) * 100}%` }} />
+          </div>
+        ))}
+      </div>
+      <div className="yb-axis" style={{ ["--n" as string]: rows.length }}>
+        {rows.map((r) => (
+          <div key={r.y}>
+            <b>{r.y}</b>
+            <span className="num">{r.n}</span>
+            <span>{r.partial ? `за ${r.months} мес.` : "за год"}</span>
+          </div>
+        ))}
+      </div>
+    </figure>
+  );
+}
+
 export default function Analytics() {
   const { data, error } = useApi<A>("/api/analytics");
   if (error) return <ErrorBox msg={error} />;
   if (!data) return <Loading what="Сводим журналы" />;
   const c = data.conception, ib = data.inbreeding, sm = data.subclinical_mastitis, lk = data.leukosis;
-  const years = Object.entries(ib.by_year);
-  const maxY = Math.max(...years.map(([, v]) => v));
   const best = c.by_bull[0], worst = c.by_bull[c.by_bull.length - 1];
   return (
     <div className="stack">
@@ -68,15 +104,7 @@ export default function Analytics() {
             Причина системная: тёлки собственного воспроизводства дорастают до случки, а семя закупают от тех же быков,
             и техник не видит родословную в момент осеменения. Близкородственные телята чаще слабые, хуже растут и дают меньше молока.
           </p>
-          <div className="row" style={{ alignItems: "flex-end", gap: 16, height: 150 }} aria-label="По годам">
-            {years.map(([y, v]) => (
-              <div key={y} style={{ textAlign: "center", width: 64 }}>
-                <b className="num">{v}</b>
-                <div style={{ height: (v / maxY) * 100, background: "var(--warn)", borderRadius: "4px 4px 0 0", marginTop: 4 }} />
-                <div className="faint">{y}{y === data.as_of.slice(0, 4) ? " (10 мес.)" : ""}</div>
-              </div>
-            ))}
-          </div>
+          <YearBars byYear={ib.by_year} asOf={data.as_of} />
           <p className="faint">Как BoviID это закрывает: при вводе осеменения система показывает родство каждого быка с коровой и не даёт сохранить близкородственное без явного подтверждения.</p>
         </div>
         <details style={{ padding: "0 20px 16px" }}>

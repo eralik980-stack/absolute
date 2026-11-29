@@ -1,9 +1,6 @@
 /* BoviID — black and white only. The 3D room is the one dark place.
-   Type: Wix Madefor Display 500–600 for headings, names and large figures; Onest 400–500 for text,
-   labels and codes. Tabular figures only where numbers line up in columns. */
-@import "@fontsource-variable/onest/index.css";
-@import "@fontsource-variable/wix-madefor-display/index.css";
-@import "@fontsource-variable/playfair-display/index.css"; /* only for the big word behind the cow */
+   Type: Inter throughout (Apple-like), 400–700; tabular figures for codes and columns. */
+@import "@fontsource-variable/inter/index.css";
 
 :root {
   --ground: #151a1d;
@@ -29,9 +26,9 @@
   --ok-bg: rgba(169, 200, 157, .12);
   --info: #a3bccb;
   --info-bg: rgba(163, 188, 203, .12);
-  --font: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display: "Wix Madefor Display Variable", "Onest Variable", system-ui, sans-serif;
-  --mono: "Onest Variable", system-ui, sans-serif;
+  --font: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Inter Variable", system-ui, -apple-system, sans-serif;
+  --mono: "Inter Variable", system-ui, sans-serif;
   color-scheme: dark;
 
   --r: 3px;      /* corners: sharp by default, square with data-corners="square" */
@@ -522,7 +519,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* appearance switcher */
 
-/* names and large figures: Wix Madefor Display; codes and columns: Onest with tabular figures */
+/* names and large figures: Inter 600; codes and columns: tabular figures */
 .pp-name, .ov-fig b, .figure b, .mc-sum b, .mc-tip b, .brand, .land h1, .signin-card h1 { font-family: var(--display); }
 .pp-name { font-weight: 600; letter-spacing: -0.02em; }
 .ov-fig b, .figure b { font-weight: 600; letter-spacing: -0.02em; }
@@ -567,7 +564,7 @@ td, th, .gbar .n, .num, .timeline .when, .mc-fig text, .dl dd, .tag { font-varia
 .pp-stage, .land2-stage { container-type: inline-size; }
 .stage-poster { z-index: 0; }
 .stage-word { position: absolute; left: 0; right: 0; top: 9%; z-index: 1; text-align: center; pointer-events: none; white-space: nowrap;
-  font-family: "Playfair Display Variable", Georgia, serif; font-weight: 500; text-transform: uppercase; letter-spacing: -0.01em; line-height: .86;
+  font-family: "Inter Variable", -apple-system, sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: -0.01em; line-height: .86;
   font-size: calc(100cqw / (var(--n) * 0.74)); color: #f3f1ec;
   -webkit-mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.55) 62%, transparent 92%); mask-image: linear-gradient(180deg, #000 30%, rgba(0,0,0,.55) 62%, transparent 92%);
   opacity: 0; transform: translateY(10px); transition: opacity 1.4s var(--ease), transform 1.4s var(--ease); }

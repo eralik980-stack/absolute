@@ -27,3 +27,8 @@
 .hm-cell.zero { opacity: .45; }
 .hm-gap { font-size: 14px; color: var(--ink-2); margin-top: 8px; }
 @media (max-width: 760px) { .hm-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Landing on phones: the drag hint sat on top of the footer text */
+@media (max-width: 640px) {
+  .land2-stage .stage-hint { top: 72px; bottom: auto; }
+}

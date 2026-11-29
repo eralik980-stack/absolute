@@ -52,7 +52,7 @@ function printTexture(inzh: string) {
     x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = "#121008";
     x.textAlign = "center";
-    const mono = "'Wix Madefor Display Variable', system-ui, sans-serif"; // the site's heading face
+    const mono = "'Inter Variable', system-ui, sans-serif"; // the site's typeface
     const digits = inzh.replace(/\D/g, "");
     const big = digits.slice(-5) || "—";
     x.font = `600 46px ${mono}`;
@@ -68,7 +68,7 @@ function printTexture(inzh: string) {
   tex.anisotropy = 8;
   draw();
   // redraw once the stamped mono face is loaded
-  document.fonts?.load("700 150px 'Wix Madefor Display Variable'").then(draw).catch(() => {});
+  document.fonts?.load("700 150px 'Inter Variable'").then(draw).catch(() => {});
   return tex;
 }
 

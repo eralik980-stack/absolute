@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, HashRouter } from "react-router-dom";
 import App from "./App";
 import "./styles.css";
+import "./medcard.css";
 import { applyLook } from "./components/ui";
 
 applyLook(); // before the first paint

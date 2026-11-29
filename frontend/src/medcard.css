@@ -1,0 +1,29 @@
+/* Health record on the body (passport 3D stage) */
+.mk { position: absolute; left: 0; top: 0; width: 28px; height: 28px; margin: -14px 0 0 -14px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .7); background: rgba(0, 0, 0, .55); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer; padding: 0; display: grid; place-items: center; backdrop-filter: blur(6px); z-index: 3; }
+.mk.has { background: #fff; color: #000; border-color: #fff; }
+.mk.warn { box-shadow: 0 0 0 4px rgba(255, 255, 255, .25), 0 0 0 8px rgba(255, 255, 255, .12); }
+.mk.on { outline: 2px solid #fff; outline-offset: 3px; }
+.mk em { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); white-space: nowrap; font-style: normal; font-size: 12.5px; font-weight: 500; background: rgba(0, 0, 0, .85); color: #fff; padding: 4px 8px; border-radius: 6px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.mk:hover em, .mk:focus-visible em, .mk.on em { opacity: 1; }
+.medcard { position: absolute; right: 18px; top: 18px; width: min(340px, calc(100% - 36px)); max-height: calc(100% - 110px); overflow: auto; background: rgba(10, 10, 10, .88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, .18); border-radius: var(--r-lg); padding: 16px; color: #fff; z-index: 4; }
+.medcard h3 { margin: 4px 0 2px; }
+.medcard .k { font-size: 13.5px; color: rgba(255, 255, 255, .6); }
+.medcard ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 14.5px; }
+.linkbtn { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font: inherit; }
+.warnbox { margin-top: 10px; padding: 10px 12px; border: 1px solid currentColor; border-radius: var(--r); font-size: 14px; }
+
+/* Herd page: where the herd hurts */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips button { border: 1px solid var(--line); background: var(--paper); color: var(--ink); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+.chips button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.hm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.hm-grid h3 { margin-bottom: 8px; }
+.hm-quad { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hm-cell { position: relative; border: 1px solid var(--line-2); border-radius: var(--r); padding: 12px 14px 16px; overflow: hidden; }
+.hm-cell b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.hm-cell span { display: block; font-size: 14px; }
+.hm-cell small { display: block; font-size: 12.5px; color: var(--ink-3); }
+.hm-cell i { position: absolute; left: 0; bottom: 0; height: 4px; background: var(--ink); }
+.hm-cell.zero { opacity: .45; }
+.hm-gap { font-size: 14px; color: var(--ink-2); margin-top: 8px; }
+@media (max-width: 760px) { .hm-grid { grid-template-columns: minmax(0, 1fr); } }

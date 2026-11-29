@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { fmtDate, heads } from "../api";
+import HealthMap from "../components/HealthMap";
 import { AnimalLink, ErrorBox, Figure, Loading, useApi } from "../components/ui";
 
 type Group = { code: string | null; name: string; category: string; total: number; pregnant?: number; open?: number; awaiting_check?: number; withdrawal?: number; positive?: number; issues?: number };
@@ -88,6 +89,7 @@ export default function Herd() {
           <p className="faint" style={{ padding: "10px 20px" }}>По актам выбытия бухгалтерии. <Link to="/animals?status=gone">Все выбывшие</Link></p>
         </section>
       </div>
+      <HealthMap groups={data.groups} />
     </div>
   );
 }

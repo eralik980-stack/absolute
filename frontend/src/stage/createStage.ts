@@ -32,7 +32,14 @@ export type StageOptions = {
   onCalib?: (at: number[]) => void;
 };
 export type StageState = "loading" | "model" | "error" | "no-webgl";
-export type Stage = { focusTag: () => void; reset: () => void; destroy: () => void };
+export type Mark = { code: string; f: number[]; label: string; count: number; on?: boolean; warn?: boolean };
+export type Stage = {
+  focusTag: () => void;
+  reset: () => void;
+  destroy: () => void;
+  /** health record on the body: buttons pinned to points given as bounding-box fractions */
+  setMarks: (marks: Mark[] | null, onPick?: (code: string) => void) => void;
+};
 
 const BG = 0x070708;
 const ANCHOR_KEY = "boviid.tagAnchor";
@@ -148,6 +155,21 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   tip.textContent = `Ушная бирка · ${o.tagLines.inzh}`;
   hotspot.appendChild(tip);
   el.appendChild(hotspot);
+
+  let marks: { m: Mark; el: HTMLButtonElement; p: THREE.Vector3 }[] = [];
+  function setMarks(list: Mark[] | null, onPick?: (code: string) => void) {
+    marks.forEach((x) => x.el.remove());
+    marks = (list ?? []).map((m) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `mk${m.count ? " has" : ""}${m.on ? " on" : ""}${m.warn ? " warn" : ""}`;
+      b.setAttribute("aria-label", `${m.label}: ${m.count}`);
+      b.innerHTML = `<span>${m.count || ""}</span><em>${m.label}</em>`;
+      b.onclick = (e) => { e.stopPropagation(); onPick?.(m.code); };
+      el.appendChild(b);
+      return { m, el: b, p: new THREE.Vector3() };
+    });
+  }
 
   let cow: THREE.Object3D | null = null;
   const box = new THREE.Box3();
@@ -413,6 +435,13 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
     controls.update();
     renderer.render(scene, camera);
 
+    if (marks.length && cow) {
+      const w = el.clientWidth, h = el.clientHeight;
+      for (const x of marks) {
+        x.p.set(box.min.x + x.m.f[0] * size.x, box.min.y + x.m.f[1] * size.y, box.min.z + x.m.f[2] * size.z).project(camera);
+        x.el.style.transform = `translate(${((x.p.x + 1) / 2) * w}px, ${((1 - x.p.y) / 2) * h}px)`;
+      }
+    }
     if (earTag) {
       const w = el.clientWidth, h = el.clientHeight;
       v.copy(hotPoint).project(camera);
@@ -432,7 +461,9 @@ export function createStage(el: HTMLElement, o: StageOptions): Stage | null {
   return {
     focusTag,
     reset,
+    setMarks,
     destroy() {
+      marks.forEach((x) => x.el.remove());
       alive = false;
       renderer.setAnimationLoop(null);
       timer.dispose();

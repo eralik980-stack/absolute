@@ -98,6 +98,13 @@ def analytics(s: Session = DB):
     return cached(s, ("analytics",), lambda: an.overview(s))
 
 
+@app.get("/api/health-map")
+def health_map(group: str | None = None, s: Session = DB):
+    from .services.health_map import health_map as hm
+
+    return hm(s, group)
+
+
 @app.get("/api/mastitis-watch")
 def mastitis_watch(s: Session = DB):
     from .services import analytics as an

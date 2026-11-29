@@ -135,3 +135,12 @@ def test_tag_scan_finds_the_cow_despite_a_misread_digit(client):
     # noise finds nothing rather than a wrong cow
     assert client.get("/api/animals/by-tag", params={"text": "ABC"}).json()["items"] == []
     assert tokens("KZT 160 114 935") == ["160114935"]  # a number printed in groups reads as one
+
+
+def test_health_map_lays_cases_on_body(client):
+    d = client.get("/api/health-map", headers={"X-User": "vet"}).json()
+    sites = {x["code"]: x for x in d["sites"]}
+    assert sites["udder_rl"]["cases"] > 0 and sites["udder_fr"]["cases"] > 0
+    assert d["udder_total"] == sum(x["cases"] for x in d["sites"] if x["group"] == "udder")
+    assert all(r["count"] >= 2 for r in d["repeats"]) and d["repeat_count"] == len(d["repeats"])
+    assert client.get("/api/health-map?group=dry", headers={"X-User": "vet"}).status_code == 200

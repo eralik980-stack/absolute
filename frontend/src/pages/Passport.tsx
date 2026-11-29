@@ -23,7 +23,7 @@ export type PassportData = {
   lactations: { no: number; calving_date: string | null; tests: number; avg_milk: number | null; peak_milk: number | null; high_scc: number }[];
   milk: { date: string; milk: number | null; fat: number | null; protein: number | null; scc: number | null; dim: number | null; lactation: number | null; suspicious: boolean; source: Src }[];
   health: {
-    treatments: { id: number; date: string; diagnosis: string; detail: string | null; drug: string | null; dose: string | null; route: string | null; course_days: number | null; withdrawal_days: number | null; milk_release: string | null; vet: string | null; source: Src }[];
+    treatments: { id: number; date: string; diagnosis: string; detail: string | null; category?: string; drug: string | null; dose: string | null; route: string | null; course_days: number | null; withdrawal_days: number | null; milk_release: string | null; vet: string | null; source: Src }[];
     vet_actions: { id: number; date: string; kind: string; action: string; method: string | null; batch: string | null; result: string | null; source: Src }[];
     schedule: { action: string; last_date: string | null; last_result: string | null; next_due: string | null; campaign: string | null; state: string }[];
   };
@@ -65,7 +65,7 @@ export default function Passport() {
   return (
     <div className="pp">
       <section className="pp-stage" aria-label="3D-вид животного">
-        <CowStage word={a.name ?? (a.inv_no != null ? String(a.inv_no) : null)} inv={a.inv_no} inzh={a.inzh} latest={latest} breed={a.breed} birth={a.birth_date} asOf={p.as_of} />
+        <CowStage word={a.name ?? (a.inv_no != null ? String(a.inv_no) : null)} inv={a.inv_no} inzh={a.inzh} latest={latest} breed={a.breed} birth={a.birth_date} asOf={p.as_of} treatments={p.health.treatments} />
       </section>
 
       <div className="pp-body">

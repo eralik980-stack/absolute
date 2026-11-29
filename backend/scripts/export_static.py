@@ -50,6 +50,10 @@ def main(out: Path) -> None:
         get(url)
     for d in (1, 7, 14, 30):
         get(f"/api/tasks?days={d}")
+    get("/api/health-map")
+    for g in c.get("/api/herd").json()["groups"]:
+        if g.get("code"):
+            get(f"/api/health-map?group={g['code']}")
     for a in CAMPAIGNS:
         get(f"/api/campaign?action={quote(a)}")
     codes = [""] + [x["code"] for x in c.get("/api/issues/summary").json()]

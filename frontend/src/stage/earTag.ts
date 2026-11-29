@@ -52,14 +52,14 @@ function printTexture(inzh: string) {
     x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = "#121008";
     x.textAlign = "center";
-    const mono = "'Martian Mono Variable', ui-monospace, Consolas, monospace";
+    const mono = "'Unbounded Variable', system-ui, sans-serif"; // the site's figure face
     const digits = inzh.replace(/\D/g, "");
     const big = digits.slice(-5) || "—";
     x.font = `600 46px ${mono}`;
     x.fillText("KZ", c.width / 2, 400);
-    x.font = `800 150px ${mono}`;
+    x.font = `700 136px ${mono}`;
     x.fillText(big, c.width / 2, 590, c.width - 70);
-    x.font = `500 50px ${mono}`;
+    x.font = `500 44px ${mono}`;
     x.fillText(inzh, c.width / 2, 690, c.width - 70);
     tex.needsUpdate = true;
   };
@@ -68,7 +68,7 @@ function printTexture(inzh: string) {
   tex.anisotropy = 8;
   draw();
   // redraw once the stamped mono face is loaded
-  document.fonts?.load("800 150px 'Martian Mono Variable'").then(draw).catch(() => {});
+  document.fonts?.load("700 150px 'Unbounded Variable'").then(draw).catch(() => {});
   return tex;
 }
 

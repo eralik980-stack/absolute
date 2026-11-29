@@ -1,21 +1,8 @@
-/* BoviID — dark graphite
-   Graphite ground, grey surfaces, warm light type. One brand accent: ear-tag yellow,
-   used for the tag itself, the primary action and the current place — nothing else.
-   Red is reserved for things that stop work: milk withheld, positive tests. */
-/* BoviID — dark graphite, slightly lighter panels, one calm green accent.
-   Golos Text for the interface with tabular figures (yields, numbers); IBM Plex Mono for ИНЖ.
-   Martian Mono is used only for the print on the 3D ear tag. */
-@import "@fontsource/golos-text/cyrillic-400.css";
-@import "@fontsource/golos-text/cyrillic-500.css";
-@import "@fontsource/golos-text/cyrillic-600.css";
-@import "@fontsource/golos-text/latin-400.css";
-@import "@fontsource/golos-text/latin-500.css";
-@import "@fontsource/golos-text/latin-600.css";
-@import "@fontsource/ibm-plex-mono/cyrillic-400.css";
-@import "@fontsource/ibm-plex-mono/cyrillic-500.css";
-@import "@fontsource/ibm-plex-mono/latin-400.css";
-@import "@fontsource/ibm-plex-mono/latin-500.css";
-@import "@fontsource-variable/martian-mono/index.css";
+/* BoviID — warm dark («Тёмная», default) or milk-white («Светлая»).
+   Type from the ui-ux-pro-max font set (Cyrillic): Unbounded — wide, stamped figures like the print on an
+   ear tag — for numbers, names and codes; Onest — calm and readable — for everything else. */
+@import "@fontsource-variable/onest/index.css";
+@import "@fontsource-variable/unbounded/index.css";
 
 :root {
   --ground: #151a1d;
@@ -41,9 +28,9 @@
   --ok-bg: rgba(169, 200, 157, .12);
   --info: #a3bccb;
   --info-bg: rgba(163, 188, 203, .12);
-  --font: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --display: "Golos Text", system-ui, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --font: "Onest Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Unbounded Variable", "Onest Variable", system-ui, sans-serif;
+  --mono: "Unbounded Variable", ui-monospace, Consolas, monospace;
   color-scheme: dark;
 
   --r: 3px;      /* corners: sharp by default, square with data-corners="square" */
@@ -94,7 +81,7 @@ body {
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r); }
-h1, h2, h3 { margin: 0; line-height: 1.12; font-weight: 600; font-family: var(--display); }
+h1, h2, h3 { margin: 0; line-height: 1.12; font-weight: 600; }
 h1 { font-size: 26px; letter-spacing: -0.02em; }
 h2 { font-size: 19px; letter-spacing: -0.012em; }
 h3 { font-size: 16px; }
@@ -552,3 +539,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .look-pop .row2 button[aria-pressed="true"] { border-color: var(--accent); }
 .look-pop .row2 button:first-child { border-radius: 3px; }
 .look-pop .row2 button:last-child { border-radius: 0; }
+
+/* figures, names and codes: Unbounded */
+.pp-name, .ov-fig b, .figure b, .mc-sum b, .mc-tip b, .gbar .n, .tag, .inzh, .tagcard .v, .brand span, .hang text {
+  font-family: var(--display);
+}
+.pp-name { font-weight: 600; letter-spacing: -0.02em; }
+.ov-fig b, .figure b { font-weight: 600; letter-spacing: -0.03em; }
+.inzh, .tagcard .v { font-weight: 500; letter-spacing: 0; }
+.inzh { font-size: 11.5px; }
+.tagcard .v { font-size: 17px; }
+.gbar .n, .mc-sum b { font-weight: 600; }
+.brand small { font-family: var(--font); }

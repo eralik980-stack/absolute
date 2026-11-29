@@ -44,10 +44,10 @@ export default function Landing({ meta }: { meta: Meta | null }) {
               <span className="cord" />
               <svg className="big" viewBox="0 0 68 86" role="img" aria-label="Ушная бирка KZT160114935">
                 <path d={TAG_PATH} style={{ fill: "var(--accent)" }} fillRule="evenodd" />
-                <g fontFamily="IBM Plex Mono, ui-monospace, monospace" style={{ fill: "var(--accent-ink)" }} textAnchor="middle">
+                <g fontFamily="Unbounded Variable, system-ui, sans-serif" style={{ fill: "var(--accent-ink)" }} textAnchor="middle">
                   <text x="34" y="44" fontSize="4.6" fontWeight="600">KZ</text>
-                  <text x="34" y="62" fontSize="15" fontWeight="800">14935</text>
-                  <text x="34" y="72" fontSize="5" fontWeight="500">KZT160114935</text>
+                  <text x="34" y="62" fontSize="13.5" fontWeight="700">14935</text>
+                  <text x="34" y="72" fontSize="4.3" fontWeight="500">KZT160114935</text>
                 </g>
               </svg>
               <span className="floor" />

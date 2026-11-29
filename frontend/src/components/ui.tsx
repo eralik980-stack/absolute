@@ -117,7 +117,7 @@ export function Mark({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={(size * 86) / 68} viewBox="0 0 68 86" aria-hidden>
       <path d={TAG_PATH} style={{ fill: "var(--accent)" }} fillRule="evenodd" />
-      <text x="34" y="66" textAnchor="middle" fontFamily="Golos Text, system-ui, sans-serif" fontWeight="600" fontSize="23" style={{ fill: "var(--accent-ink)" }}>ID</text>
+      <text x="34" y="66" textAnchor="middle" fontFamily="Unbounded Variable, system-ui, sans-serif" fontWeight="600" fontSize="21" style={{ fill: "var(--accent-ink)" }}>ID</text>
     </svg>
   );
 }
@@ -148,24 +148,23 @@ export function Remark({ level, children }: { level: string; children: ReactNode
 
 // ---------- appearance: three palettes, sharp or square corners ----------
 export const PALETTES = [
-  { key: "graphite", name: "Графит", chips: ["#151a1d", "#20272b", "#a9c89d"] },
-  { key: "linen", name: "Лён", chips: ["#171615", "#22201e", "#dacdb5"] },
-  { key: "milk", name: "Молоко", chips: ["#f3f2ee", "#ffffff", "#2f6b45"] },
+  { key: "linen", name: "Тёмная", chips: ["#171615", "#22201e", "#dacdb5"] },
+  { key: "milk", name: "Светлая", chips: ["#f3f2ee", "#ffffff", "#2f6b45"] },
 ] as const;
 type Look = { palette: string; corners: string };
 const LOOK_KEY = "boviid.look";
 
 export function readLook(): Look {
   try {
-    return { palette: "graphite", corners: "sharp", ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}") };
+    const l = { palette: "linen", corners: "sharp", ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? "{}") };
+    return l.palette === "milk" ? l : { ...l, palette: "linen" }; // the graphite option is gone
   } catch {
-    return { palette: "graphite", corners: "sharp" };
+    return { palette: "linen", corners: "sharp" };
   }
 }
 export function applyLook(l: Look) {
   const r = document.documentElement;
-  if (l.palette === "graphite") delete r.dataset.palette;
-  else r.dataset.palette = l.palette;
+  r.dataset.palette = l.palette;
   if (l.corners === "square") r.dataset.corners = "square";
   else delete r.dataset.corners;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(r).getPropertyValue("--ground").trim());

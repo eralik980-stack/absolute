@@ -1,0 +1,1 @@
+{"text": "1225 перевести в сухостой, запуск", "normalized": "1225 перевести в сухостой, запуск", "kind": "movement", "animal": {"id": 232, "inv_no": 1225, "name": "Ветка", "inzh": "KZT939117145"}, "date": "2026-10-31", "unknown_inv": null, "fields": {"to_group": "dry", "reason": "запуск"}, "missing": [], "recognized": ["животное: инв. 1225", "в группу: Сухостой"]}
